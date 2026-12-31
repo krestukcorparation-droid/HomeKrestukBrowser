@@ -111,7 +111,10 @@ body.dark .refr{background:rgba(40,40,55,.85);color:#fff}
 .refr:hover{background:#fff;transform:rotate(20deg)}
 .refr.spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.sect-row{display:flex;align-items:center;gap:10px}
+.sect-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.n-city{flex:1;max-width:320px;min-width:170px}
+.n-city input{font-size:12.5px;padding:6px 9px}
+@media (max-width:600px){.n-city{order:9;flex-basis:100%;max-width:none}}
 </style>
 </head>
 <body>
@@ -135,7 +138,7 @@ body.dark .refr{background:rgba(40,40,55,.85);color:#fff}
     <div class="bm-grid" id="bmGrid"></div>
   </section>
   <section>
-    <div class="sect-row"><h2 class="sect">Новости</h2><button class="refr" id="newsRefr" title="Обновить новости">&#8635;</button></div>
+    <div class="sect-row"><h2 class="sect">Новости</h2><div class="city-search n-city"><input type="text" id="newsCityInput" placeholder="Регион: город или страна&#8230;" autocomplete="off"><div class="city-list" id="newsCityList"></div></div><button class="refr" id="newsRefr" title="Обновить новости">&#8635;</button></div>
     <div class="status" id="newsStatus">Загрузка новостей…</div>
     <div class="news-grid" id="newsGrid"></div>
   </section>
@@ -227,6 +230,7 @@ S.bm=Array.isArray(S.bm)?S.bm:DEFAULT_BM.slice();
 S.sh=Array.isArray(S.sh)?S.sh:[];
 S.vh=Array.isArray(S.vh)?S.vh:[];
 S.geo=S.geo||null;
+S.ngeo=(S.ngeo&&S.ngeo.city)?S.ngeo:null;
 var SNAKE_ICON="data:image/png;base64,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";
 function save(){try{localStorage.setItem(LS+"state",JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\u0022":"&quot;","\u0027":"&#39;"})[c]})}
@@ -491,16 +495,19 @@ function renderNews(items,keepSpin){
 var NEWS_KEY=LS+"newsCache",loadingNews=false;
 function saveNewsCache(items){try{localStorage.setItem(NEWS_KEY,JSON.stringify({t:Date.now(),items:items.slice(0,100)}))}catch(e){}}
 function loadNewsCache(){try{var d=JSON.parse(localStorage.getItem(NEWS_KEY)||"null");if(d&&d.items&&d.items.length)return d}catch(e){}return null}
-function regSuffix(){return (S.geo&&S.geo.city)?" — регион: "+S.geo.city+(S.geo.cc?", "+S.geo.cc:""):" — Россия"}
+function newsRegion(){return (S.ngeo&&S.ngeo.city)?S.ngeo:null}
+function regSuffix(){var g=newsRegion()||S.geo;return (g&&g.city)?" — регион: "+g.city+(g.cc?", "+g.cc:""):" — Россия"}
 function loadNews(){
   if(loadingNews)return;loadingNews=true;
   var cache=loadNewsCache();
-  if(cache){renderNews(cache.items,true);$("newsStatus").textContent="Показаны сохранённые новости: "+cache.items.length+" — обновляем…"}
+  if(cache){renderNews(cache.items,true);$("newsStatus").textContent="Показаны сохранённые новости: "+cache.items.length+regSuffix()+" — обновляем…"}
   else $("newsStatus").textContent="Загрузка новостей…";
   var refr=$("newsRefr");if(refr)refr.classList.add("spin");
+  var nr=(S.ngeo&&S.ngeo.city)?S.ngeo:null;
+  var cc=(nr&&nr.cc)||(S.geo&&S.geo.cc)||"RU";
   var urls=[];
-  if(S.geo&&S.geo.city)urls.push(gnews(S.geo.city,S.geo.cc||"RU"));
-  var base=(S.geo&&S.geo.cc==="BY")?FEEDS_BY:FEEDS_RU;
+  if(nr)urls.push(gnews(nr.city,nr.cc||cc));
+  var base=(cc==="BY")?FEEDS_BY:FEEDS_RU;
   urls=urls.concat(base.slice(0,3));
   var all=[],seen={},doneCnt=0,gotAny=0;
   function fin(){
@@ -557,12 +564,14 @@ function askGeo(){
       .then(function(r){return r.json()})
       .then(function(j){var a=j.address||{};
         S.geo={city:a.city||a.town||a.village||a.state||"",cc:(a.country_code||"").toUpperCase(),lat:pos.coords.latitude,lon:pos.coords.longitude};
-        save();updateGeoInfo();loadNews();loadWeather(true);
+        S.ngeo=null;save();updateGeoInfo();loadNews();loadWeather(true);
       }).catch(function(){alert("Не удалось определить место")});
   },function(){alert("Доступ к геолокации не получен — новости останутся для России")},{timeout:12000});
 }
 function updateGeoInfo(){
-  var t=S.geo&&S.geo.city?("Новости: "+S.geo.city+(S.geo.cc?", "+S.geo.cc:"")+(S.geo.manual?" (выбрано вручную)":"")):"Новости: Россия (геолокация не включена)";
+  var nr=newsRegion(),t;
+  if(nr)t="Новости: "+nr.city+(nr.cc?", "+nr.cc:"")+" (регион выбран вручную)";
+  else t=S.geo&&S.geo.city?("Новости: "+S.geo.city+(S.geo.cc?", "+S.geo.cc:"")+(S.geo.manual?" (выбрано вручную)":"")):"Новости: Россия (геолокация не включена)";
   $("geoInfo").textContent=t;$("geoInfo2").textContent=t;
 }
 
@@ -706,8 +715,33 @@ $("cityInput").addEventListener("input",function(){
 $("cityInput").addEventListener("keydown",function(e){
   if(e.key==="Enter"){var l=$("cityList"),f=l&&l.querySelector(".city-item");if(f){e.preventDefault();f.click()}}
 });
+/* --- поиск региона новостей (отдельно от погоды) --- */
+var newsCityT=null;
+function closeNewsCity(){var l=$("newsCityList");if(l){l.classList.remove("open");l.innerHTML=""}}
+function newsCityRow(html,fn){var d=document.createElement("div");d.className="city-item";d.innerHTML=html;d.onclick=fn;return d}
+function pickNewsCity(name,cc){S.ngeo={city:name,cc:cc||""};save();updateGeoInfo();closeNewsCity();$("newsCityInput").value="";loadNews()}
+$("newsCityInput").addEventListener("input",function(){
+  var q=this.value.trim();clearTimeout(newsCityT);closeNewsCity();
+  if(q.length<2)return;
+  newsCityT=setTimeout(function(){
+    fetchJson("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=6&language=ru&format=json",6000).then(function(j){
+      var l=$("newsCityList");l.innerHTML="";
+      if(S.ngeo)l.appendChild(newsCityRow("<b>\u21ba Автоопределение</b><div class='ci-sub'>вернуться к моему местоположению</div>",function(){S.ngeo=null;save();updateGeoInfo();closeNewsCity();$("newsCityInput").value="";loadNews()}));
+      if(j&&j.results&&j.results.length){
+        j.results.forEach(function(c){
+          var sub=[c.admin1,c.country].filter(Boolean).join(", ");
+          l.appendChild(newsCityRow("<b>"+esc(c.name)+"</b><div class='ci-sub'>"+esc(sub)+"</div>",function(){pickNewsCity(c.name,c.country_code)}));
+        });
+      }else if(!S.ngeo)l.appendChild(newsCityRow("Ничего не найдено",function(){closeNewsCity()}));
+      l.classList.add("open");
+    })
+  },350)
+});
+$("newsCityInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){var l=$("newsCityList"),f=l&&l.querySelector(".city-item");if(f){e.preventDefault();f.click()}}
+});
 $("newsRefr").onclick=function(){this.classList.add("spin");loadNews()};
-document.addEventListener("click",function(e){if(!e.target.closest(".city-search"))closeCity()});})();
+document.addEventListener("click",function(e){if(!e.target.closest(".city-search")){closeCity();closeNewsCity()}})();
 </script>
 </body>
 </html>
