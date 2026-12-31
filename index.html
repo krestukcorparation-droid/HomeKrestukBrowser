@@ -147,7 +147,7 @@ video.rem{width:100%;border-radius:12px;background:#000;max-height:260px}
   <div id="lt0">
     <label>Номер телефона</label>
     <input id="liPhone" placeholder="+375 29 000-00-00" autocomplete="tel">
-    <label>Облачный пароль</label>
+    <label>Пароль (если установлен)</label>
     <input id="liPass" type="password" placeholder="Пароль (если установлен)">
     <div class="mrow2"><button class="btn" onclick="doLogin()">Войти</button></div>
     <div class="mut" style="margin-top:10px">Вход сохраняется навсегда — заходи завтра или через месяц, всё останется на месте.</div>
@@ -193,7 +193,7 @@ video.rem{width:100%;border-radius:12px;background:#000;max-height:260px}
     </div>
     <div class="nav" id="nav"></div>
     <div style="flex:1"></div>
-    <div class="mut" style="padding:8px 6px;font-size:12px" id="cloudStat">Готово 💾</div>
+    <div class="mut" style="padding:8px 6px;font-size:12px" id="cloudStat">Сеть…</div>
   </aside>
   <main id="main"></main>
   </div>
@@ -205,6 +205,7 @@ video.rem{width:100%;border-radius:12px;background:#000;max-height:260px}
 <input type="file" id="fImgs" hidden accept="image/*" multiple>
 <input type="file" id="fVideo" hidden accept="video/*">
 
+<script>const MYDEV=(function(){try{let d=localStorage.getItem('borka_dev');if(!d){d='D'+Math.random().toString(36).slice(2,10);localStorage.setItem('borka_dev',d)}return d}catch(e){return 'D'+String(Date.now()%1e9)+Math.random().toString(36).slice(2,4)}})();</script>
 <script>
 /* ===== ЯДРО: утилиты, база, состояние ===== */
 const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
@@ -220,38 +221,17 @@ let U=null, ST=null, ROUTE={name:'chats',arg:null}, SYNC=null, LASTMSG={};
 function saveS(){if(U)try{localStorage.setItem('borka_st_'+U.phone,JSON.stringify(ST))}catch(e){console.warn('переполнение',e)}}
 function loadS(p){try{ST=JSON.parse(localStorage.getItem('borka_st_'+p))||null}catch(e){ST=null}
   ST=ST||{chats:{},contacts:{},packs:{},stories:[],calls:[],settings:{lang:'ru',units:'c',wind:'kmh',geoAuto:false,notif:true},drafts:{}}}
-/* ===== ЛОКАЛЬНАЯ БАЗА (без облака) ===== */
-let LDB={},LDW=new Set(),_flushT=null,LDBREADY=null;
-function ldbInit(){if(LDBREADY)return LDBREADY;LDBREADY=new Promise(res=>{try{
-  const rq=indexedDB.open('borkaDB',1);rq.onupgradeneeded=()=>{try{rq.result.createObjectStore('kv')}catch(e){}};
-  rq.onsuccess=()=>{try{const db=rq.result;const tx=db.transaction('kv','readonly');const st=tx.objectStore('kv');
-    const kq=st.getAllKeys(),vq=st.getAll();let done=false;const fin=()=>{if(!done){done=true;res()}};
-    kq.onsuccess=()=>{vq.onsuccess=()=>{try{const ks=kq.result,vs=vq.result;for(let i=0;i<ks.length;i++)LDB[String(ks[i])]=vs[i]}catch(e){}fin()};vq.onerror=fin};kq.onerror=fin;
-    tx.onerror=fin;tx.oncomplete=fin}catch(e){res()}};rq.onerror=()=>res()}catch(e){res()}});return LDBREADY}
-function ldbMark(p){LDW.add(p);clearTimeout(_flushT);_flushT=setTimeout(ldbFlush,300)}
-function ldbFlush(){if(!LDW.size)return;const batch=[...LDW];LDW=new Set();
-  try{const rq=indexedDB.open('borkaDB',1);rq.onsuccess=()=>{try{const db=rq.result;const tx=db.transaction('kv','readwrite');const st=tx.objectStore('kv');
-    for(const p of batch){if(LDB[p]===undefined)st.delete(p);else st.put(LDB[p],p)}}catch(e){}};rq.onerror=()=>{}}catch(e){}}
-function ldbNorm(p){p=String(p||'').replace(/^\/+/, '');const qi=p.indexOf('?');if(qi>=0)p=p.slice(0,qi);if(p.endsWith('.json'))p=p.slice(0,-5);return p}
-const _clone=v=>(v==null)?v:JSON.parse(JSON.stringify(v));
-function ldbTree(pre){const out={};for(const k in LDB){if(pre&&!k.startsWith(pre+'/'))continue;
-  const rest=pre?k.slice(pre.length+1):k;if(!rest)continue;const parts=rest.split('/');let o=out;
-  for(let i=0;i<parts.length-1;i++){if(typeof o[parts[i]]!=='object'||o[parts[i]]===null||Array.isArray(o[parts[i]]))o[parts[i]]={};o=o[parts[i]]}
-  o[parts[parts.length-1]]=_clone(LDB[k])}return out}
-function ldbHasKids(pre){for(const k in LDB)if(k.startsWith(pre+'/'))return true;return false}
-async function dbGet(p){await ldbInit();p=ldbNorm(p);if(LDB[p]!==undefined)return _clone(LDB[p]);
-  if(p===''||ldbHasKids(p))return ldbTree(p);
-  if(p.endsWith('.json')){const q=p.slice(0,-5);if(LDB[q]!==undefined)return _clone(LDB[q]);if(ldbHasKids(q))return ldbTree(q)}
-  return null}
-async function dbSet(p,v){await ldbInit();p=ldbNorm(p);if(v===undefined)v=null;
-  if(v===null)delete LDB[p];else LDB[p]=v;ldbMark(p);try{bcSync()}catch(e){}return true}
-async function dbUp(p,v){await ldbInit();p=ldbNorm(p);if(!v||typeof v!=='object'||Array.isArray(v))return dbSet(p,v);
-  const cur=LDB[p];LDB[p]=(cur&&typeof cur==='object'&&!Array.isArray(cur))?deepMerge(_clone(cur),v):v;ldbMark(p);try{bcSync()}catch(e){}return true}
-async function dbDel(p){await ldbInit();p=ldbNorm(p);const del=[p];for(const k in LDB)if(k.startsWith(p+'/'))del.push(k);
-  for(const k of del){delete LDB[k];ldbMark(k)}try{bcSync()}catch(e){}return true}
-function deepMerge(a,b){const r=Object.assign({},a);for(const k in b){const bv=b[k];r[k]=(bv&&typeof bv==='object'&&!Array.isArray(bv)&&r[k]&&typeof r[k]==='object'&&!Array.isArray(r[k]))?deepMerge(r[k],bv):bv}return r}
-let BC=null;function bcSync(){try{if(!BC)BC=new BroadcastChannel('borka');BC.postMessage('sync')}catch(e){}}
-function watchRealtime(){if(!BC){try{BC=new BroadcastChannel('borka');BC.onmessage=async()=>{try{LDB={};LDBREADY=null;await ldbInit()}catch(e){}if(U)try{syncTick()}catch(e){}}}catch(e){}}}
+const OWNER_PH='+375255179686';const OWNER_NAME='Феликс';
+let DB={};
+function dbSave(){try{localStorage.setItem('borka_db',JSON.stringify(DB))}catch(e){console.warn('переполнение базы',e)}}
+function dbLoad(){try{DB=JSON.parse(localStorage.getItem('borka_db')||'null')||{}}catch(e){DB={}}
+  if(!DB.users)DB.users={};
+  if(!DB.users[OWNER_PH]){DB.users[OWNER_PH]={phone:OWNER_PH,name:OWNER_NAME,nick:'felix',about:'Создатель Borka',created:now()};dbSave()}}
+async function dbGet(p){dbLoad();const parts=String(p).split('/').filter(Boolean);let o=DB;for(const k of parts){if(o===null||o===undefined||typeof o!=='object')return null;o=o[k]}return o===undefined?null:o}
+async function dbSet(p,v){dbLoad();const parts=String(p).split('/').filter(Boolean);if(!parts.length)return false;const last=parts.pop();let o=DB;for(const k of parts){if(typeof o[k]!=='object'||o[k]===null)o[k]={};o=o[k]}o[last]=v;dbSave();return true}
+async function dbUp(p,v){dbLoad();const parts=String(p).split('/').filter(Boolean);if(!parts.length)return false;let o=DB;for(const k of parts){if(typeof o[k]!=='object'||o[k]===null)o[k]={};o=o[k]}if(typeof o!=='object')return false;Object.assign(o,v);dbSave();return true}
+async function dbDel(p){dbLoad();const parts=String(p).split('/').filter(Boolean);if(!parts.length)return false;const last=parts.pop();let o=DB;for(const k of parts){if(typeof o[k]!=='object'||o[k]===null)return true;o=o[k]}if(o&&o[last]!==undefined){delete o[last];dbSave()}return true}
+window.addEventListener('storage',function(e){if(e.key==='borka_db'&&U){try{syncTick()}catch(x){}}});
 function toast(t){const d=document.createElement('div');d.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--acc);padding:10px 18px;border-radius:12px;z-index:200;font-size:14px';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function mOpen(html){$('#mbox').innerHTML=html;$('#modal').classList.add('show')}
 function mClose(){$('#modal').classList.remove('show')}
@@ -259,34 +239,36 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')mClose()});
 function pickImg(cb,many){const i=many?$('#fImgs'):$('#fImg');i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{shrink(r.result,1024,.82).then(cb)};r.readAsDataURL(f)};i.value='';i.click()}
 function pickAny(cb){const i=$('#fIn');i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>cb({name:f.name,size:f.size,data:r.result});r.readAsDataURL(f)};i.value='';i.click()}
 function shrink(dataUrl,maxW,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,maxW/im.width);const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.src=dataUrl})}
-/* ===== ФАЙЛЫ: большие файлы кусками ===== */
-async function fileToCloud(data,size){const fid=rid(16);
-  if(size>2000000){const CH=350000,n=Math.ceil(data.length/CH);
-    for(let i=0;i<n;i++)await dbSet('files/'+fid+'/'+i,data.slice(i*CH,(i+1)*CH));
-    await dbSet('files/'+fid+'/n',n);return{fid,n}}
-  await dbSet('files/'+fid,{d:data,n:1});return{fid,n:1}}
-async function fileFromCloud(fid){const head=await dbGet('files/'+fid);if(!head)return null;
-  if(head.n<=1)return head.d||null;let s='';for(let i=0;i<head.n;i++){const c=await dbGet('files/'+fid+'/'+i);if(c==null)return null;s+=c}return s}
+/* ===== ФАЙЛЫ: база устройства ===== */
+function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('borka_files',1);r.onupgradeneeded=()=>{r.result.createObjectStore('f')};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+async function fileToCloud(data,size){const fid=rid(16);const db=await idbOpen();if(!db)return{fid:fid,n:0};
+  return new Promise(res=>{try{const tx=db.transaction('f','readwrite');tx.objectStore('f').put({d:data,n:1},fid);tx.oncomplete=()=>res({fid:fid,n:1});tx.onerror=()=>res({fid:fid,n:0})}catch(e){res({fid:fid,n:0})}})}
+async function fileFromCloud(fid){const db=await idbOpen();if(!db||!fid)return null;
+  return new Promise(res=>{try{const tx=db.transaction('f','readonly');const rq=tx.objectStore('f').get(fid);rq.onsuccess=()=>res(rq.result?rq.result.d:null);rq.onerror=()=>res(null)}catch(e){res(null)}})}
 /* ===== АВТОРИЗАЦИЯ ===== */
 function lTab(n){$$('.tab').forEach((t,i)=>t.classList.toggle('on',i===n));[0,1,2].forEach(i=>$('#lt'+i).style.display=i===n?'':'none')}
-const OWNER='+375255179686';
-function ownerFill(u,p){if(p===OWNER){u.name=u.name||'Феликс';u.nick=u.nick||'felix';u.about=u.about||'Создатель Borka'}return u}
-async function doLogin(){const m=$('#lMsg');try{const p=normPh($('#liPhone').value);
+async function doLogin(){const p=normPh($('#liPhone').value),m=$('#lMsg');
   if(p.replace(/\D/g,'').length<9){m.textContent='Введи номер телефона полностью';return}
   if(accsList().includes(p)){ADDMODE=false;const lb=document.getElementById('lBack');if(lb)lb.style.display='none';const u=await dbGet('users/'+p);await enterApp(p,u);return}
   m.textContent='Входим…';let u=await dbGet('users/'+p);
-  if(!u){u=ownerFill({phone:p,created:now()},p);await dbSet('users/'+p,u);m.textContent='Аккаунт создан — входим!'}
-  if(u.pass&&$('#liPass').value&&hashPw($('#liPass').value)!==u.pass)toast('Пароль не совпал — входим всё равно');
-  await enterApp(p,u)}catch(e){m.textContent='Не получилось — попробуй ещё раз'}}
-async function doRegister(){const m=$('#lMsg');try{const p=normPh($('#rgPhone').value);
+  if(u&&u.pass&&u.pass!==hashPw($('#liPass').value)){m.textContent='Неверный пароль';return}
+  if(!u){u={phone:p,created:now()};
+    if(p===OWNER_PH){u.name=OWNER_NAME;u.nick='felix';u.about='Создатель Borka'}
+    else if($('#liPass').value)u.pass=hashPw($('#liPass').value);
+    await dbSet('users/'+p,u);m.textContent='Аккаунт создан на этом устройстве'}
+  else if(!u.pass&&$('#liPass').value){u.pass=hashPw($('#liPass').value);await dbSet('users/'+p,u)}
+  await enterApp(p,u)}
+async function doRegister(){const p=normPh($('#rgPhone').value),m=$('#lMsg');
   if(p.replace(/\D/g,'').length<9){m.textContent='Введи номер телефона полностью';return}
-  if(accsList().includes(p)){$('#lMsg').textContent='Этот номер уже добавлен';return}
   m.textContent='Создаём аккаунт…';
-  const ex=await dbGet('users/'+p);
-  if(ex){m.textContent='Владелец узнан — входим!';await enterApp(p,ex);return}
-  const u=ownerFill({phone:p,pass:hashPw($('#rgPass').value),created:now()},p);
-  await dbSet('users/'+p,u);await enterApp(p,u)}catch(e){m.textContent='Не получилось — попробуй ещё раз'}}
-async function enterApp(p,user){if(!user||typeof user!=='object')user={phone:p,created:now()};user.phone=p;ownerFill(user,p);if(user.name&&!user._saved){user._saved=1;await dbSet('users/'+p,user)}U=user;loadS(p);
+  if(accsList().includes(p)){$('#lMsg').textContent='Этот номер уже добавлен';return}
+  let u=await dbGet('users/'+p);
+  if(u&&u.pass&&u.pass!==hashPw($('#rgPass').value)){m.textContent='Номер уже занят с другим паролем — войди по номеру';return}
+  if(!u){u={phone:p,pass:hashPw($('#rgPass').value),created:now()};
+    if(p===OWNER_PH){u.name=OWNER_NAME;u.nick='felix';u.about='Создатель Borka'}
+    await dbSet('users/'+p,u)}
+  await enterApp(p,u)}
+async function enterApp(p,user){try{if(peer){peer.destroy();peer=null}}catch(e){}if(!user)user=JSON.parse(localStorage.getItem('borka_u_'+p)||'null');if(!user)user={phone:p};U=user;loadS(p);
   localStorage.setItem('borka_last',p);
   localStorage.setItem('borka_u_'+p,JSON.stringify(user));
   const accs=JSON.parse(localStorage.getItem('borka_accs')||'[]');
@@ -302,32 +284,47 @@ async function addAccount(){if(accsList().length>=15){toast('Максимум 15
   ADDMODE=true;window._prevAcc=U;U=null;$('#app').style.display='none';$('#login').style.display='flex';lTab(1);const lb=document.getElementById('lBack');if(lb)lb.style.display='';$('#lMsg').textContent='Создай новый аккаунт или войди в существующий'}
 function logout(){U=null;ST=null;clearInterval(SYNC);try{peer&&peer.destroy()}catch(e){}
   $('#app').style.display='none';$('#login').style.display='flex';lTab(0);$('#lMsg').textContent='Вы вышли из аккаунта'}
-async function delAccount(){if(!confirm('Удалить аккаунт навсегда? Профиль, истории и публичное исчезнут из облака.'))return;
+async function delAccount(){if(!confirm('Удалить аккаунт навсегда? Профиль, истории и публичное будут удалены с этого устройства.'))return;
   await dbDel('users/'+U.phone);await dbDel('presence/'+U.phone);
   localStorage.removeItem('borka_st_'+U.phone);
   localStorage.setItem('borka_accs',JSON.stringify(accsList().filter(p=>p!==U.phone)));
   logout();toast('Аккаунт удалён')}
-async function qrApply(c,m){c=String(c||'').trim().toUpperCase();
-  if(!/^[A-Z0-9]{4}-[A-Z0-9]{2}$/.test(c)){m.textContent='Формат кода: 4 знака, дефис, 2 знака — как на старом устройстве';return}
-  m.textContent='Проверяем код…';const q=await dbGet('qr/'+c);
-  if(q&&now()-q.ts>1800000){m.textContent='Код устарел (живёт 30 минут) — открой «Подключить устройство» на старом устройстве заново';return}
-  if(!q){m.textContent='Такой код на этом устройстве не найден — коды подключения создаются устройством. Введи код на том же устройстве или используй перенос по ссылке с другого устройства';return}
-  const accs=Object.keys(q.accs||{});if(!accs.length){m.textContent='Код пуст — попроси новый на старом устройстве';return}
-  m.textContent='Входим…';
-  if(accs.length===1){const ok=await dbSet('devalert/'+accs[0],{model:devModel(),ts:now()});await enterApp(accs[0],await dbGet('users/'+accs[0]));return}
-  $('#qrAccs').innerHTML='<div class="mut">Выбери аккаунт:</div>'+accs.map(a=>'<button class="btn ghost sm" style="width:100%;margin-top:6px" onclick="qrPick(\''+a+'\')">'+esc(q.accs[a].name||a)+'</button>').join('')}
-async function doQrLogin(){await qrApply($('#qrCode').value.trim().toUpperCase(),$('#lMsg'))}
-async function qrPick(p){const ok=await dbSet('devalert/'+p,{model:devModel(),ts:now()});await enterApp(p,await dbGet('users/'+p))}
-function qrAuto(code){if(U){window._qrl=code;mOpen('<div class="nm">Подключение устройства</div><div class="mut" style="margin:6px 0">В ссылке QR есть код подключения. Подключить это устройство к одному из твоих аккаунтов?</div><div class="mut" id="qrLinkMsg"></div><div class="mrow2"><button class="btn" onclick="qrLinkApply()">Подключить</button><button class="btn ghost" onclick="mClose()">Отмена</button></div>')}
-  else{$('#login').style.display='flex';lTab(2);$('#qrCode').value=code;$('#lMsg').textContent='Входим по коду…';doQrLogin()}}
-async function qrLinkApply(){const c=window._qrl;window._qrl=null;mClose();$('#login').style.display='flex';lTab(2);$('#qrCode').value=c;$('#lMsg').textContent='Входим по коду…';await qrApply(c,$('#lMsg'))}
-/* ===== ЗАПУСК ПРИЛОЖЕНИЯ ===== */
+let QRCONN=null,QRTM=null;
+async function doQrLogin(){const c=$('#qrCode').value.trim().toUpperCase(),m=$('#lMsg');$('#qrAccs').innerHTML='';
+  if(!/^[A-Z0-9]{6,12}$/.test(c)){m.textContent='Код не распознан — создай код заново: Настройки → Устройства → Подключить устройство';return}
+  let digits='';try{digits=String(parseInt(c,36)^0x5F3759DF)}catch(e){}
+  if(!/^\d{9,15}$/.test(digits)){m.textContent='Код не распознан — создай код заново: Настройки → Устройства → Подключить устройство';return}
+  if(!navigator.onLine){m.textContent='Для переноса нужен интернет на обоих устройствах';return}
+  m.textContent='Соединяюсь со старым устройством…';
+  if(!peer||!peer.open){try{if(peer){peer.destroy();peer=null}}catch(e){}makePeer('borkaqr'+rid(8),false);await new Promise(r=>setTimeout(r,1800))}
+  if(!peer||!peer.open){m.textContent='Соединение не установилось — проверь интернет и попробуй ещё раз';return}
+  const conn=peer.connect('borka'+digits,{metadata:{qr:1}});QRCONN=conn;
+  conn.on('open',()=>{conn.send({cmd:'qr-accs'})});
+  conn.on('data',d=>qrData(d,conn));
+  conn.on('error',()=>{});
+  if(QRTM)clearTimeout(QRTM);QRTM=setTimeout(()=>{if(QRTM){clearTimeout(QRTM);QRTM=null}
+    if(!QRCONN||!QRCONN.open){m.textContent='Старое устройство не отвечает. Оно должно быть онлайн, а Borka на нём — открыта. Если не получается — просто войди по номеру: аккаунт создастся сразу, а чаты перенесёшь этим же кодом позже.'}},12000)}
+function qrData(d,conn){if(!d)return;
+  if(d.cmd==='qr-accs'){if(QRTM){clearTimeout(QRTM);QRTM=null}
+    const accs=d.accs||{};const keys=Object.keys(accs);
+    if(!keys.length){$('#lMsg').textContent='На старом устройстве нет аккаунтов для переноса';return}
+    $('#qrAccs').innerHTML=keys.map(p=>'<div class="item" style="cursor:pointer" onclick="qrPick(\''+p+'\',this)"><div class="nm">'+esc((accs[p]&&accs[p].name)||p)+'</div><div class="sub">'+p+'</div></div>').join('')+'<div class="mut" style="padding:6px 8px">Выбери аккаунт — профиль и чаты перенесутся на это устройство.</div>';
+    return}
+  if(d.cmd==='qr-data'){const p=d.phone;
+    if(d.user)localStorage.setItem('borka_u_'+p,JSON.stringify(d.user));
+    if(d.st)localStorage.setItem('borka_st_'+p,d.st);
+    const a=accsList();if(!a.includes(p)){a.push(p);localStorage.setItem('borka_accs',JSON.stringify(a))}
+    try{conn.close()}catch(e){}
+    enterApp(p,d.user||JSON.parse(localStorage.getItem('borka_u_'+p)||'null'))}}
+function qrPick(p,el){if(!QRCONN||!QRCONN.open){toast('Связь со старым устройством потеряна — попробуй код заново');return}
+  if(el)el.innerHTML='<div class="sub" style="padding:10px">⏳ Переношу данные…</div>';
+  QRCONN.send({cmd:'qr-pull',phone:p})}
+
 function bootApp(){$('#login').style.display='none';$('#setup').style.display='none';$('#app').style.display='flex';
-  applyTheme();renderNav();renderProfileRow();loadMyCloud();startSync();checkNotifPerm();initPeer();document.addEventListener("visibilitychange",function(){if(!document.hidden&&U)dbUp("presence/"+U.phone,{ts:now()})});window.addEventListener("pagehide",function(){try{if(U){const ph="presence/"+U.phone;delete LDB[ph];ldbMark(ph)}}catch(e){}});
-  const h=location.hash;if(h.startsWith('#qr='))return qrAuto(decodeURIComponent(h.slice(4)));
-  if(h.startsWith('#join='))return joinFromLink(decodeURIComponent(h.slice(6)));
+  applyTheme();renderNav();renderProfileRow();loadMyCloud();startSync();checkNotifPerm();initPeer();document.addEventListener("visibilitychange",function(){if(!document.hidden&&U)dbUp("presence/"+U.phone,{ts:now()})});window.addEventListener("pagehide",function(){try{if(U)dbDel("presence/"+U.phone)}catch(e){}});
+  const h=location.hash;if(h.startsWith('#join='))return joinFromLink(decodeURIComponent(h.slice(6)));
   if(h.startsWith('#stick='))return stickFromLink(decodeURIComponent(h.slice(7)));
-  if(h.startsWith('#game='))return go('game',decodeURIComponent(h.slice(6)));
+  if(h.startsWith('#game='))return recvGame(decodeURIComponent(h.slice(6)));
   dbGet('devalert/'+U.phone).then(d=>{if(d)window.DEVSEEN=d.ts});go('chats')}
 function renderProfileRow(){$('#meAv').innerHTML=U.avatar?'<img src="'+U.avatar+'">':esc((U.name||'?')[0]);
   $('#meNm').textContent=U.name||'Без имени';$('#mePh').textContent=phShow(U.phone)}
@@ -353,19 +350,41 @@ let LASTNAME={};
 function lastMsgOf(c){const m=ST.chats[c.id]&&ST.chats[c.id].msgs;if(!m)return '';const ks=Object.keys(m);if(!ks.length)return '';const l=m[ks[ks.length-1]];
   return l.type==='file'?'📄 '+l.name:l.type==='voice'?'🎙 Голосовое':l.type==='vcircle'?'📹 Видеокружок':l.type==='sticker'?'🎨 Стикер':(l.text||'')}
 function viewChats(){const cs=myChats();const arr=Object.values(cs).sort((a,b)=>(a.type==='notes'?9e15:(b.ts||0))-(b.type==='notes'?9e15:(a.ts||0)));
-  $('#main').innerHTML='<div class="hrow"><div class="pv"><div class="nm">Чаты</div><div class="sub">'+Object.keys(cs).length+' чатов · база на устройстве</div></div></div><div class="scroll" id="chatList">'+arr.map(c=>{
+  $('#main').innerHTML='<div class="hrow"><div class="pv"><div class="nm">Чаты</div><div class="sub">'+Object.keys(cs).length+' чатов · готово 💾</div></div></div><div class="scroll" id="chatList">'+arr.map(c=>{
     const t=chatTitle(c),peer=c.peer||'';const dot=c.type==='p'?'<span class="rel"><div class="avatar" style="width:48px;height:48px">'+avaHtml(peer)+'</div><div class="on-dot'+(PRESENCE[peer]>now()-120000?' t':'')+'"></div></span>':'<div class="avatar" style="width:48px;height:48px;border-radius:14px">'+(c.photo?'<img src="'+c.photo+'">':(c.type==='notes'?'📝':(c.title||'G')[0]))+'</div>';
     return '<div class="item" onclick="openChat(\''+c.id+'\')">'+dot+'<div class="pv"><div class="nm">'+esc(t)+'</div><div class="sub">'+esc(lastMsgOf(c))+'</div></div><div class="mut" style="font-size:12px">'+(c.ts?ts2s(c.ts):'')+'</div></div>'}).join('')+'</div>'}
 let PRESENCE={};
 function avaHtml(ph){const u=USERS[ph];if(u&&u.avatar)return '<img src="'+u.avatar+'">';const n=(ST.contacts[ph]&&ST.contacts[ph].name)||(u&&u.name)||'？';return esc(n[0])}
 let USERS={};
+/* ===== УНИВЕРСАЛЬНЫЕ ССЫЛКИ ===== */
+const BK_LINK='https://krestukcorparation-droid.github.io/Borka';
+function b64e(o){try{return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(e){return''}}
+function b64d(s){try{s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
+function shareBox(title,link,note){mOpen('<div class="nm">'+esc(title)+'</div>'+(note?'<div class="sub" style="margin:6px 0">'+esc(note)+'</div>':'')+'<div class="sub" style="word-break:break-all">'+esc(link)+'</div><div style="text-align:center;margin:10px"><div class="qrbox" id="qrT"></div></div>'+(link.length<1900?'<div class="sub" style="text-align:center">QR-код — отсканируй камерой на другом устройстве</div>':'<div class="sub" style="text-align:center">Ссылка длинная — QR не построится, используй «Копировать»</div>')+'<div class="mrow2"><button class="btn ghost" onclick="copyTxt(\''+link+'\')">Копировать</button><button class="btn" onclick="mClose()">Готово</button></div>');
+  if(link.length<1900&&window.QRCode)try{new QRCode($('#qrT'),{text:link,width:190,height:190})}catch(e){}}
+function grpShare(id){const C=(ST.chats||{})[id];if(!C||C.type!=='g'){toast('Не найдено');return}
+  const payload={id:C.id,type:'g',kind:C.kind,title:C.title||'',about:C.about||'',owner:C.owner,ts:C.ts||now(),priv:!!C.priv,members:{},admins:{},banned:{},msgs:{}};
+  if(C.photo&&C.photo.length<20000)payload.photo=C.photo;
+  const link=BK_LINK+'#join='+C.id+'~'+b64e(payload);
+  shareBox('Ссылка на '+(C.kind==='ch'?'канал':C.kind==='c'?'сообщество':'группу'),link)}
+async function recvGame(v){const parts=String(v).split('~'),id=parts[0],d=parts[1]?b64d(parts[1]):null;
+  if(d){ST.games=ST.games||{};ST.games[id]=d;dbSet('games/'+id,d);saveS();go('game',id);return}
+  const g=(ST.games||{})[id]||await dbGet('games/'+id);
+  if(g){ST.games=ST.games||{};ST.games[id]=g;saveS();go('game',id)}
+  else $('#main').innerHTML='<div class="hrow"><div class="pv"><div class="nm">Игра не найдена</div></div></div><div class="scroll"><div class="sub">На этом устройстве такой игры нет, и в ссылку она не вшита. Попроси у создателя свежую ссылку или создай игру сам — тогда ссылка будет с вшитой игрой.</div></div>'}
+function joinYesP(){const id=window.__pendJoinId,c=window.__pendJoin;if(!c)return;
+  ST.chats=ST.chats||{};ST.chats[id]=c;dbSet('chats/'+id,c);dbUp('uchats/'+U.phone+'/'+id,{ts:now()});
+  saveS();mClose();toast('Вы присоединились ✅');go('chat',id)}
+function stickAddP(){const id=window.__pendPackId,p=window.__pendPack;if(!p)return;
+  ST.packs=ST.packs||{};ST.packs[id]=p;dbSet('packs/'+id,p);dbUp('upacks/'+U.phone+'/'+id,1);
+  saveS();mClose();toast('Стикеры добавлены ✅');viewStickers()}
 async function fetchUsers(phones){const need=phones.filter(p=>p&&!USERS[p]);if(!need.length)return;
   await Promise.all(need.map(async p=>{const u=await dbGet('users/'+p);if(u)USERS[p]=u}))}
 async function loadMyCloud(){if(!U)return;
   const [idx,me]=await Promise.all([dbGet('uchats/'+U.phone),dbGet('users/'+U.phone)]);
   if(me){U={...U,...me};renderProfileRow();USERS[U.phone]=U}
   if(idx)for(const id in idx)if(!ST.chats[id])await fetchChatMeta(id,true);
-  $('#cloudStat').textContent='Готово 💾'}
+  $('#cloudStat').textContent='База на устройстве 💾'}
 async function fetchChatMeta(id,save){const c=await dbGet('chats/'+id);if(!c)return;
   ST.chats[id]={...c,id};if(save)saveS();return ST.chats[id]}
 /* ===== НОВЫЙ ЧАТ ===== */
@@ -404,7 +423,7 @@ async function makeGroup(){const t=$('#gT').value.trim();if(!t){toast('Введ�
   const id='g_'+rid(12),c={id,type:'g',kind:$('#gK').value,title:t,about:$('#gA').value||'',photo:$('#gImgPrev').dataset.img||'',banner:'',owner:U.phone,members:{},admins:{},banned:{},priv:true,limit:100000,ts:now(),msgs:{}};
   c.members[U.phone]=1;c.admins[U.phone]=1;
   ST.chats[id]=c;await dbSet('chats/'+id,c);await dbUp('uchats/'+U.phone+'/'+id,{ts:now()});
-  saveS();mClose();toast('Создано! Настройте «частное/публичное» в ⚙');go('chat',id)}
+  saveS();mClose();go('chat',id);grpShare(id)}
 </script>
 <script>
 /* ===== ЭКРАН ЧАТА ===== */
@@ -442,21 +461,45 @@ function toggleStickers(){const p=$('#pan');if(p.dataset.on==='s'){p.style.displ
   ks.map(k=>'<div style="margin-bottom:8px"><div class="mut" style="font-size:12px">'+esc(packs[k].name)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+(packs[k].imgs||[]).slice(0,12).map((im,i)=>'<img class="stk" style="width:54px;height:54px;object-fit:cover;border-radius:8px;cursor:pointer" src="'+im+'" onclick="sendSticker(\''+k+'\','+i+')">').join('')+'</div></div>').join('')+
   '<button class="btn sm" style="width:100%" onclick="packCreate()">＋ Создать стикер</button>';
   p.style.display='block';p.dataset.on='s'}
-function sendMsg(id,m){m=m||{};m.ts=now();m.from=U.phone;pushMsg(id,m)}
-function sendSticker(pk,i){const ok=ROUTE&&ROUTE.tab==='chat'&&ROUTE.arg;
-  if(!ok){toast('Открой чат, чтобы отправить стикер');return}
-  sendMsg(ROUTE.arg,{type:'sticker',pack:pk,idx:i,text:''})}
+function sendSticker(pk,i){sendMsg(ROUTE.arg,{type:'sticker',pack:pk,idx:i,text:''})}
 /* ===== ОТПРАВКА ===== */
-function pushMsg(id,m){const C=ST.chats[id]||myChats()[id];C.msgs=C.msgs||{};const mid='m'+now()+rid(4);m.from=m.from||U.phone;try{if(C.type==='p'&&m.from===U.phone){const peer=C.id.split('_').find(x=>x!==U.phone);if(peer&&!canDeliver(peer))m.q=1}}catch(e){}C.msgs[mid]=m;C.ts=m.ts;saveS();
+function pushMsg(id,m){const C=ST.chats[id]||myChats()[id];C.msgs=C.msgs||{};const mid='m'+now()+rid(4);m.from=m.from||U.phone;
+  if(!id.startsWith('notes:')&&C.type==='p'&&C.peer)m._q=1;
+  C.msgs[mid]=m;C.ts=m.ts;saveS();
   if(!id.startsWith('notes:')){dbUp('msgs/'+id+'/'+mid,m);dbUp('uchats/'+U.phone+'/'+id,{ts:m.ts});
     if(C.type==='g')dbUp('chats/'+id,{ts:m.ts})}
-  if(id===ROUTE.arg){renderMsgs(C);if(m.from&&m.from!==U.phone)msgTone(id)}else notifyNew(m,id)}
+  if(id===ROUTE.arg){renderMsgs(C);if(m.from&&m.from!==U.phone)msgTone(id)}else notifyNew(m,id);
+  if(m._q)qPush(id,C)}
+let QMAP={};
+function qPush(id,C){if(!navigator.onLine||!peer||!peer.open)return;
+  const pid='borka'+(C.peer||'').replace(/\D/g,'');if(!pid||pid.length<6||pid===MYPEERID)return;
+  const pend=Object.keys(C.msgs||{}).filter(k=>C.msgs[k]._q&&C.msgs[k].from===U.phone).map(k=>C.msgs[k]);
+  if(!pend.length)return;
+  if(QMAP[pid]&&QMAP[pid].open){QMAP[pid].send({cmd:'msgs',id:id,phone:U.phone,list:pend});return}
+  try{if(QMAP[pid]){try{QMAP[pid].close()}catch(e){}QMAP[pid]=null}
+    const conn=peer.connect(pid,{metadata:{msg:1}});QMAP[pid]=conn;let opened=false;
+    conn.on('open',()=>{opened=true;conn.send({cmd:'msgs',id:id,phone:U.phone,list:pend})});
+    conn.on('data',d=>{if(d&&d.cmd==='msgok'&&d.id===id){let n=0;for(const k of (d.mids||[])){const mm=C.msgs[k];if(mm){delete mm._q;n++}}
+      if(n){saveS();if(ROUTE&&ROUTE.name==='chat'&&ROUTE.arg===id)renderMsgs(C);toast('Доставлено: '+n)}
+      try{conn.close()}catch(e){}QMAP[pid]=null}});
+    conn.on('close',()=>{QMAP[pid]=null});conn.on('error',()=>{QMAP[pid]=null});
+    setTimeout(()=>{if(!opened){try{conn.close()}catch(e){}QMAP[pid]=null}},9000)}catch(e){}}
+function delivTick(){if(!U||!navigator.onLine)return;for(const id in ST.chats){const C=ST.chats[id];if(C&&C.type==='p'&&C.peer)qPush(id,C)}}
+async function recvMsgs(id,sender,list,conn){if(!U)return;let C=ST.chats[id];
+  if(!C){if(!USERS[sender]){const u=await dbGet('users/'+sender);if(u)USERS[sender]=u}
+    C=ST.chats[id]={id:id,type:'p',peer:sender,msgs:{},ts:now(),name:(USERS[sender]&&USERS[sender].name)||sender};saveS();dbUp('uchats/'+U.phone+'/'+id,{ts:now()})}
+  C.msgs=C.msgs||{};const mids=[];for(const m of (list||[])){const mid='m'+now()+rid(4);C.msgs[mid]=m;mids.push(mid);C.ts=now()}
+  saveS();if(list&&list.length)notifyNew(list[list.length-1],id);
+  try{msgTone(id)}catch(e){}
+  if(ROUTE&&ROUTE.name==='chats')viewChats();else if(ROUTE&&ROUTE.name==='chat'&&ROUTE.arg===id)renderMsgs(C);
+  if(conn&&conn.open)conn.send({cmd:'msgok',id:id,mids:mids})}
+setInterval(function(){try{if(U)delivTick()}catch(e){}},15000);
 async function sendFile(f){if(!f)return;const id=ROUTE.arg;let stored=null;
   if(f.size<200000)stored={d:f.data};
-  else{toast('Сохраняю файл…');stored=await fileToCloud(f.data,f.size)}
+  else{toast('Сохраняю на устройстве…');stored=await fileToCloud(f.data,f.size)}
   pushMsg(id,{type:'file',name:f.name,size:f.size,data:f.size<200000?f.data:null,fid:stored.fid,ts:now()})}
 async function dlFile(m,el){if(m.data){dlData(m.data,m.name);return}
-  el.textContent='⏳ Открываю файл…';const d=await fileFromCloud(m.fid);
+  el.textContent='⏳ Загружаю с устройства…';const d=await fileFromCloud(m.fid);
   if(d){el.textContent='⬇ Скачать '+m.name;dlData(d,m.name)}else el.textContent='Файл недоступен'}
 function dlData(data,name){const a=document.createElement('a');a.href=data;a.download=name||'file';a.click()}
 let REC=null,RECHUNKS=[],RECKIND=0;
@@ -490,16 +533,15 @@ function renderMsgs(C){const box=$('#msgs');if(!box)return;const isG=C.type==='g
     else if(m.type==='vcircle')inner='<video class="vcircle" src="'+(m.data||'')+'" '+(m.data?'controls autoplay muted loop':'')+'></video><div class="tm">📹 кружок '+(m.dur||'')+' с</div>';
     else if(m.type==='file')inner='<div class="fcard"><span>📄</span><div class="pv"><div class="nm" style="font-size:14px">'+esc(m.name)+'</div><div class="sub">'+fmtSize(m.size)+'</div></div><button class="btn sm" onclick="dlFile(JSON.parse(this.dataset.m),this)" data-m=\''+JSON.stringify({name:m.name,size:m.size,data:m.data||null,fid:m.fid}).replace(/'/g,'&#39;')+'\'>⬇</button></div>';
     else if(m.type==='img')inner='<img src="'+m.data+'" style="max-width:260px;border-radius:12px">';
-    else if(m.type==='missedcall')inner='📵 '+(me?'Недозвон'+(m.vid?' (видео)':''):'Пропущенный звонок'+(m.vid?' (видео)':''));
     else if(m.type==='gcall')inner='👥 Групповой звонок · <button class="btn sm" onclick="joinGrpCall(\''+(m.cid||'')+'\',\''+(m.host||'')+'\','+(m.vid?1:0)+')">Присоединиться</button>';
-    const mt='<div class="tm">'+ts2s(m.ts)+(me&&m.q?' ⏳':'')+'</div>';
+    const mt='<div class="tm">'+ts2s(m.ts)+((m._q&&m.from===U.phone)?' ⏳':'')+'</div>';
     const hdr=isG&&!me?'<div class="mut" style="font-size:12px;margin-left:4px">'+esc(who)+'</div>':'';
     return '<div class="mrow'+(me?' me':'')+'"><div>'+hdr+'<div class="msg">'+inner+mt+'</div></div><div class="avatar" style="width:30px;height:30px;font-size:13px;margin:0 6px;align-self:flex-end">'+avaHtml(m.from||U.phone)+'</div></div>'}).join('');
   box.scrollTop=1e9}
 function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+' МБ':n>1024?(n/1024).toFixed(0)+' КБ':n+' Б'}
 let MEDIA={};
 async function playVoice(el){let d=el.dataset.d;
-  if(!d&&el.dataset.f){el.textContent='⏳ Открываю файл…';d=await fileFromCloud(el.dataset.f);if(!d){el.textContent='Аудио недоступно';return}el.dataset.d=d}
+  if(!d&&el.dataset.f){el.textContent='⏳ Загружаю с устройства…';d=await fileFromCloud(el.dataset.f);if(!d){el.textContent='Аудио недоступно';return}el.dataset.d=d}
   try{const a=new Audio();a.src=d;await a.play()}catch(e){toast('Аудио недоступно')}}
 /* ===== ЗВОНКИ (PeerJS) ===== */
 let peer=null,CALLS=[],CALLUI=null,MYPEERID='',CONNECTED=false,CALLTM=null,PEERIDS={};
@@ -514,14 +556,27 @@ function startRing(){stopRing();
 function stopRing(){if(RINGTONE){clearInterval(RINGTONE);RINGTONE=null}if(RINGAUD){try{RINGAUD.pause()}catch(e){}RINGAUD=null}}
 function connectedTone(){beep(660,.15,0,.2);beep(660,.15,.22,.2);beep(660,.15,.44,.2)}
 function initPeer(){if(peer)return;makePeer('borka'+U.phone.replace(/\D/g,''),true)}
+let PFAILS=0;
+function peerStatus(t){const el=document.querySelector('#cloudStat');if(el)el.textContent=t}
+function peerRetry(){if(!U||!peer)return;PFAILS++;
+  if(PFAILS>5){try{peer.destroy()}catch(e){}peer=null;peerStatus('Сеть звонков недоступна');return}
+  setTimeout(function(){try{if(peer&&!peer.open){peerStatus('Соединяю сеть звонков…');peer.reconnect()}}catch(e){}},1500*Math.pow(2,Math.min(PFAILS,4)))}
+window.addEventListener('online',function(){PFAILS=0;if(U){if(peer){try{if(!peer.open)peer.reconnect()}catch(e){}}else{try{initPeer()}catch(e){}}}});
 function makePeer(id,reg){
-  try{peer=new Peer(id,{debug:1})}catch(e){peer=null;return}
-  peer.on('open',pid=>{MYPEERID=pid;if(reg)dbUp('peerids/'+U.phone,{pid:pid,ts:now()});dbUp('presence/'+U.phone,{ts:now()})});
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  try{peer=new Peer(id,{debug:1,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun2.l.google.com:19302'},{urls:'stun:stun3.l.google.com:19302'},{urls:'stun:stun4.l.google.com:19302'}]}})}catch(e){peer=null;return}
+  peer.on('open',pid=>{PFAILS=0;MYPEERID=pid;if(reg&&U){dbUp('peerids/'+U.phone,{pid:pid,ts:now()});dbUp('presence/'+U.phone,{ts:now()})}});
+  peer.on('connection',conn=>{conn.on('data',d=>{if(!d)return;
+    if(d.cmd==='qr-accs'){const accs={};for(const p of accsList()){const u=JSON.parse(localStorage.getItem('borka_u_'+p)||'null');accs[p]={name:u&&u.name||phShow(p)}}conn.send({cmd:'qr-accs',accs});return}
+    if(d.cmd==='qr-pull'){const p=d.phone;const user=JSON.parse(localStorage.getItem('borka_u_'+p)||'null');const st=localStorage.getItem('borka_st_'+p);conn.send({cmd:'qr-data',phone:p,user:user,st:st});toast('Данные переданы на новое устройство ✅');return}
+    if(d.cmd==='msgs'){recvMsgs(d.id,d.phone,d.list,conn)}
+  })});
+  peer.on('disconnected',()=>peerRetry());
   peer.on('error',e=>{
     const t=String(e&&e.type||'');
     if(t==='unavailable-id'){try{peer.destroy()}catch(x){}peer=null;makePeer('borka'+U.phone.replace(/\D/g,'')+'_'+rid(4),true)}
-    else if(t!=='peer-unavailable')console.warn('peer:',t)});
+    else if(t==='peer-unavailable')return;
+    else if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')peerRetry();
+    else console.warn('peer:',t)});
   peer.on('call',async call=>{const md=call.metadata||{};
     if(BUSY){call.close();return}
     const vid=md.vid;const nm=(USERS[call.peer]||{}).name||phShow(call.peer);
@@ -536,41 +591,13 @@ function acceptCall(){if(!PENDCALL)return;const call=PENDCALL;PENDCALL=null;if(C
 function declineCall(){if(PENDCALL){try{PENDCALL.close()}catch(e){}PENDCALL=null}stopRing();mClose();BUSY=false}
 async function askStream(vid){try{const st=await navigator.mediaDevices.getUserMedia(vid?{video:{width:{ideal:3840},height:{ideal:2160},frameRate:30},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,sampleRate:48000,channelCount:2}}:{audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,sampleRate:48000,channelCount:2}});
   return st}catch(e){toast('Нет доступа к '+(vid?'камере':'микрофону'));return new MediaStream()}}
-async function pidOf(ph){const c=PEERIDS[ph];
-  if(!c||now()-c.ts>60000){try{const r=await dbGet('peerids/'+ph);PEERIDS[ph]={pid:r&&r.pid?r.pid:null,ts:now()}}catch(e){PEERIDS[ph]={pid:null,ts:now()}}}
-  return (PEERIDS[ph]&&PEERIDS[ph].pid)||('borka'+ph.replace(/\D/g,''))}
-async /* ===== ОЧЕРЕДЬ ОТПРАВКИ И УСТРОЙСТВО ===== */
-function devModel(){try{const ua=navigator.userAgent||'';
-  let m=ua.match(/Android[\s\/]+([^;)]+)/i);
-  if(m)return 'Android '+(m[1]||'').trim();
-  if(ua.includes('iPhone'))return 'iPhone';
-  if(ua.includes('iPad'))return 'iPad';
-  if(ua.includes('Mac'))return 'Mac';
-  if(ua.includes('Windows'))return 'Windows PC';
-  if(ua.includes('Linux')&&!ua.includes('Android'))return 'Linux ПК';
-  return navigator.platform||'Неизвестное устройство'}catch(e){return 'Неизвестное устройство'}}
-function modelHi(){try{if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platform']).then(v=>{const el=document.getElementById('stDev2');if(el&&(v.model||v.platform))el.textContent=(v.model||v.platform)+(v.platform?'':'')}).catch(()=>{})}}catch(e){}}
-const OUTQ=window.OUTQ||{};
-function outSave(){try{localStorage.setItem('borka_outq',JSON.stringify(OUTQ))}catch(e){}}
-function outLoad(){try{const o=JSON.parse(localStorage.getItem('borka_outq')||'{}');for(const k in o)OUTQ[k]=o[k]}catch(e){}}
-function canDeliver(ph){return !!(navigator.onLine&&PRESENCE[ph]&&PRESENCE[ph]>now()-120000)}
-function queueMissedCall(ph,vid){(OUTQ[ph]=OUTQ[ph]||[]).push({m:{type:'missedcall',from:U.phone,vid:vid||0},ts:now()});
-  const cid=ST.chats[ph+'_'+U.phone]?ph+'_'+U.phone:(ST.chats[U.phone+'_'+ph]?U.phone+'_'+ph:null);
-  if(cid)pushMsg(cid,{type:'missedcall',from:U.phone,vid:vid||0,text:''});outSave()}
-setInterval(function(){outLoad();if(!navigator.onLine)return;let sent=0;
-  for(const ph of Object.keys(OUTQ)){if(!canDeliver(ph))continue;
-    const q=OUTQ[ph]||[];OUTQ[ph]=[];outSave();sent+=q.length;
-    for(const it of q){const cid=(ST.chats[ph+'_'+U.phone]||ST.chats[U.phone+'_'+ph]||{}).id;
-      if(cid){const C=ST.chats[cid];const ms=C.msgs||{};
-        for(const k of Object.keys(ms)){if(ms[k].q&&ms[k].from===U.phone){ms[k].q=0}}saveS();
-        if(cid===ROUTE.arg)try{renderMsgs(C)}catch(e){}}}}
-  if(sent)toast('Абонент в сети — доставлено: '+sent)
-},7000);
-outLoad();
+async function pidOf(ph){return 'borka'+String(ph||'').replace(/\D/g,'')}
 async function startCall(ph,vid){if(!ph){toast('Контакт не найден');return}
   if(!navigator.onLine){toast('Нет интернета — звонок невозможен');return}
   if(BUSY){toast('Уже идёт звонок');return}
-  if(!peer||!peer.open){toast('Соединение устанавливается…');return setTimeout(()=>startCall(ph,vid),800)}
+  if(!peer||!peer.open){if(!peer)try{initPeer()}catch(e){}
+    toast('Соединяю сеть звонков…');
+    return setTimeout(()=>{if(peer&&peer.open)startCall(ph,vid);else toast('Сеть звонков недоступна — проверь интернет и попробуй ещё раз')},2500)}
   const st=await askStream(vid);LOCALSTREAM=st;BUSY=true;
   const pid=await pidOf(ph);
   const call=peer.call(pid,st,{metadata:{vid:vid,name:U.name}});
@@ -584,7 +611,7 @@ function wireCall(call,ph,dir,vid){let st0=now(),conn=false;
     const t=String(e&&e.type||'');
     if(t==='peer-unavailable'&&dir==='out'&&!conn){
       delete PEERIDS[ph];
-      call.__try=(call.__try||0)+1;callStatus('Абонент не в сети — попытка '+call.__try+' из 3…');if(call.__try>=3){stopDial();BUSY=false;queueMissedCall(ph,vid);toast('Абонент не в сети — уведомление о пропущенном звонке сохранено');return}
+      callStatus('Абонент недоступен или не в сети — пробую ещё раз…');
       setTimeout(async()=>{if(conn||!BUSY)return;try{const pid=await pidOf(ph);const c=peer.call(pid,LOCALSTREAM,{metadata:{vid:vid,name:U.name}});CURCALL=c;wireCall(c,ph,dir,vid)}catch(x){}},4000);
       return}
     if(t==='peer-unavailable'){callStatus('Ошибка связи');endCall(ph,dir,st0,vid,call,conn);return}
@@ -640,7 +667,9 @@ async function doGrpCall(vid){const st=await askStream(vid);BUSY=true;
   CALLTM=setTimeout(()=>{if(!CONNECTED)callStatus('Пока никто не подключился — участники получат приглашение в чате')},20000)}
 function addGrpVideo(rs){if(!CALLUI)return;const v=document.createElement('video');v.className='rem';v.autoplay=true;v.srcObject=rs;CALLUI.insertBefore(v,CALLUI.querySelector('.mrow2'))}
 async function joinGrpCall(cid,host,vid){
-  if(!peer||!peer.open){toast('Соединение устанавливается…');return setTimeout(()=>joinGrpCall(cid,host,vid),800)}
+  if(!peer||!peer.open){if(!peer)try{initPeer()}catch(e){}
+    toast('Соединяю сеть звонков…');
+    return setTimeout(()=>{if(peer&&peer.open)joinGrpCall(cid,host,vid);else toast('Сеть звонков недоступна — проверь интернет и попробуй ещё раз')},2500)}
   if(BUSY){toast('Уже идёт звонок');return}
   const st=await askStream(vid);LOCALSTREAM=st;BUSY=true;
   const pid=await pidOf(host);
@@ -649,40 +678,16 @@ async function joinGrpCall(cid,host,vid){
 
 /* ===== СИНХРОНИЗАЦИЯ ===== */
 async function startSync(){clearInterval(SYNC);
-  SYNC=setInterval(syncTick,4000);watchRealtime();syncTick()}
-let SYNCI=0;
+  SYNC=setInterval(syncTick,4000);syncTick();sseStart()}
+function sseStart(){}
 async function syncTick(){if(!U)return;
-  dbUp('presence/'+U.phone,{ts:now()});
-  try{const dv=await dbGet('devalert/'+U.phone);if(dv&&dv.ts>(window.DEVSEEN||0)&&dv.ts>now()-600000){window.DEVSEEN=dv.ts;devAlertModal(dv.model||'Устройство')}}catch(e){}
-  const idx=await dbGet('uchats/'+U.phone);
-  if(idx)for(const cid in idx)if(!ST.chats[cid])await fetchChatMeta(cid,true);
-  const ids=Object.keys(ST.chats).filter(x=>!x.startsWith('notes:'));
-  SYNCI=ids.length?(SYNCI%ids.length):0;
-  const batch=[];for(let k=0;k<ids.length&&k<30;k++)batch.push(ids[(SYNCI+k)%ids.length]);
-  SYNCI=(SYNCI+batch.length)%(ids.length||1);
-  await Promise.all(batch.map(async id=>{
-    if(ROUTE&&ROUTE.name==='chat'&&ROUTE.arg===id)return;
-    try{const m=await dbGet('msgs/'+id);if(!m)return;
-      const C=ST.chats[id];if(!C)return;const old=C.msgs||{};let fresh=0;
-      for(const k in m)if(!old[k])fresh++;
-      if(fresh){C.msgs=m;C.ts=now();saveS();
-        if(ROUTE&&ROUTE.name==='chats')viewChats();
-        const last=Object.values(m).slice(-1)[0];
-        if(last&&last.from&&last.from!==U.phone)notifyNew(last,id)}}catch(x){}}));
-  if(ROUTE&&ROUTE.name==='chat'&&ROUTE.arg&&!ROUTE.arg.startsWith('notes:')){const id=ROUTE.arg;
-    try{const m=await dbGet('msgs/'+id);
-      if(m){const C=ST.chats[id]=ST.chats[id]||{id,msgs:{}};const old=C.msgs||{};let fresh=false;
-        for(const k in m)if(!old[k])fresh=true;
-        C.msgs=m;C.ts=now();saveS();
-        if(fresh)renderMsgs(ST.chats[id])}
-      const C=ST.chats[id];
-      if(C){if(C.type==='g'){const meta=await dbGet('chats/'+id);if(meta){Object.assign(C,meta,{id});saveS()}}
-        if(C.type==='p'&&C.peer){const pr=await dbGet('presence/'+C.peer);PRESENCE[C.peer]=pr?pr.ts:0;
-          const sub=document.querySelector('#main .hrow .sub');if(sub)sub.textContent=PRESENCE[C.peer]>now()-120000?'в сети':'не в сети'}}}catch(x){}}
-  try{const peers=[...new Set(Object.values(ST.chats).filter(c=>c.type==='p'&&c.peer).map(c=>c.peer).concat(Object.keys(ST.contacts)))].slice(0,40);
-    await Promise.all(peers.map(async p=>{try{const pr=await dbGet('presence/'+p);PRESENCE[p]=pr?pr.ts:0}catch(x){}}))}catch(x){}
-  if(ROUTE&&ROUTE.name==='chats')viewChats();
-  await fetchUsers(Object.keys(ST.contacts))}
+  try{dbUp('presence/'+U.phone,{ts:now()})}catch(e){}
+  const ps=[...new Set(Object.keys(ST.contacts||{}).concat(Object.values(ST.chats||{}).filter(c=>c&&c.type==='p'&&c.peer).map(c=>c.peer)))].slice(0,40);
+  for(const p of ps){try{const pr=await dbGet('presence/'+p);PRESENCE[p]=pr?pr.ts:0}catch(e){}}
+  if(ROUTE&&ROUTE.name==='chat'&&ROUTE.arg){const C=ST.chats[ROUTE.arg];
+    if(C&&C.type==='p'&&C.peer){const sub=document.querySelector('#main .hrow .sub');
+      if(sub)sub.textContent=(PRESENCE[C.peer]||0)>now()-120000?'в сети':'не в сети'}}}
+window.addEventListener('storage',function(e){if(e.key==='borka_st_'){}});
 function notifyNew(m,id){msgTone(id);if(!ST.settings.notif)return;
   const C=ST.chats[id]||{};const from=(USERS[m.from]||{}).name||phShow(m.from);
   if(ROUTE.name==='chat'&&ROUTE.arg===id&&!document.hidden)return;
@@ -696,14 +701,13 @@ function openGroupSettings(id){
   const isAdmin=(C.admins||{})[U.phone]||C.owner===U.phone;
   if(!isAdmin){go('chat',id);toast('Настройки доступны создателю и админам');return}
   const mems=Object.keys(C.members||{}),adm=Object.keys(C.admins||{}),ban=Object.keys(C.banned||{});
-  const link=location.origin+location.pathname+'#join='+id;
   $('#main').innerHTML='<div class="hrow"><button class="sb" onclick="go(\'chat\',\''+id+'\')">←</button><div class="pv"><div class="nm">Настройки: '+esc(C.title||'')+'</div><div class="sub">'+(C.kind==='ch'?'Канал':C.kind==='c'?'Сообщество':'Группа')+'</div></div></div><div class="scroll">'+
   '<div class="gcard"><div class="nm">Фото и баннер</div><div class="mrow2"><button class="btn ghost sm" onclick="gSetImg(\''+id+'\')">📷 Фото</button><button class="btn ghost sm" onclick="gSetBan(\''+id+'\')">🖼 Баннер (необязательно)</button><button class="btn ghost sm" onclick="avaStudio(\''+id+'\')">🎨 Аватар</button></div>'+
   (C.banner?'<div class="banner" style="background-image:url('+C.banner+')"></div>':'')+'</div>'+
   '<div class="gcard"><div class="nm">Название</div><div class="mrow2"><input id="gsT" value="'+esc(C.title||'')+'"><button class="btn sm" onclick="gRename(\''+id+'\')">Сохранить</button></div></div>'+
   '<div class="gcard"><div class="nm">Описание (до 2000)</div><textarea id="gsA" rows="3" maxlength="2000">'+esc(C.about||'')+'</textarea><div class="cnt" id="gsCnt">'+(C.about||'').length+' / 2000</div><button class="btn sm" style="margin-top:8px" onclick="gSaveAbout(\''+id+'\')">Сохранить</button></div>'+
   '<div class="gcard"><div class="nm">Видимость</div><div class="mrow2"><button class="btn sm '+(C.priv?'ghost':'')+'" onclick="gPriv(\''+id+'\',1)">Частная</button><button class="btn sm '+(C.priv?'':'ghost')+'" onclick="gPriv(\''+id+'\',0)">Публичная</button></div></div>'+
-  '<div class="gcard"><div class="nm">Ссылка и QR</div><div class="sub" style="word-break:break-all">'+link+'</div><div class="mrow2"><button class="btn ghost sm" onclick="copyTxt(\''+link+'\')">🔗 Копировать ссылку</button><button class="btn sm" onclick="showQR(\''+link+'\',\''+esc(C.title||'')+'\')">QR-код</button></div></div>'+
+  '<div class="gcard"><div class="nm">Ссылка и QR</div><div class="sub" style="word-break:break-all">'+BK_LINK+'#join='+C.id+'</div><div class="mrow2"><button class="btn ghost sm" onclick="grpShare(\''+C.id+'\')">🔗 Ссылка и QR</button></div></div>'+
   '<div class="gcard"><div class="nm">Участники ('+mems.length+' / '+(C.limit||100000)+')</div>'+(isAdm(C)?'<button class="btn ghost sm" onclick="gHideMem(\''+id+'\')">'+(C.hideMem?'👁 Показать участников':'🙈 Скрыть участников')+'</button>':'')+(C.hideMem?'<div class="sub">Участники скрыты — их видят только админы.</div>':'')+
   mems.map(p=>'<div class="item" style="padding:8px 4px"><div class="avatar" style="width:36px;height:36px;font-size:14px">'+avaHtml(p)+'</div><div class="pv"><div class="nm">'+esc(chatTitle({type:'g',peer:p,id}))+(adm.includes(p)?' · <span class="tag">админ</span>':'')+(C.owner===p?' · 👑':'')+'</div><div class="sub">'+phShow(p)+'</div></div>'+
   (C.owner===U.phone&&p!==U.phone?'<button class="btn sm ghost" onclick="gAdmin(\''+id+'\',\''+p+'\','+(adm.includes(p)?0:1)+')">'+(adm.includes(p)?'Снять':'Админ')+'</button><button class="btn sm dgr" onclick="gKick(\''+id+'\',\''+p+'\',1)">🚫</button>':'')+'</div>').join('')+
@@ -738,9 +742,12 @@ async function gDelete(id){if(!confirm('Удалить навсегда? Все 
   for(const p of mems)await dbDel('uchats/'+p+'/'+id);
   await dbDel('uchats/'+U.phone+'/'+id);
   delete ST.chats[id];saveS();toast('Удалено навсегда');go('chats')}
-async function joinFromLink(id){const c=await dbGet('chats/'+id);
-  if(!c){toast('Приглашение не найдено');return}
-  mOpen('<div class="nm">Приглашение</div><div style="margin:10px 0">Присоединиться к «'+esc(c.title||'')+'» ('+(c.kind==='ch'?'канал':c.kind==='c'?'сообщество':'группа')+')?</div><div class="mrow2"><button class="btn ghost" onclick="mClose()">Нет</button><button class="btn" onclick="joinYes(\''+id+'\')">Да, присоединиться</button></div>')}
+async function joinFromLink(v){const parts=String(v).split('~'),id=parts[0],c=parts[1]?b64d(parts[1]):null;
+  if(c){window.__pendJoin=c;window.__pendJoinId=id;
+    mOpen('<div class="nm">Приглашение</div>'+(c.photo?'<div style="text-align:center;margin:8px 0"><img src="'+c.photo+'" style="width:72px;height:72px;border-radius:16px;object-fit:cover"></div>':'')+'<div style="margin:10px 0">Присоединиться к «'+esc(c.title||'')+'» ('+(c.kind==='ch'?'канал':c.kind==='c'?'сообщество':'группа')+')?</div><div class="sub">Название, описание и фото уже вшиты в ссылку — работают на любом устройстве и в любой стране.</div><div class="mrow2"><button class="btn ghost" onclick="mClose()">Нет</button><button class="btn" onclick="joinYesP()">Да, присоединиться</button></div>');return}
+  const c2=await dbGet('chats/'+id);
+  if(!c2){toast('Приглашение не найдено');return}
+  mOpen('<div class="nm">Приглашение</div><div style="margin:10px 0">Присоединиться к «'+esc(c2.title||'')+'» ('+(c2.kind==='ch'?'канал':c2.kind==='c'?'сообщество':'группа')+')?</div><div class="mrow2"><button class="btn ghost" onclick="mClose()">Нет</button><button class="btn" onclick="joinYes(\''+id+'\')">Да, присоединиться</button></div>')}
 async function joinYes(id){if((ST.chats[id].banned||{})[U.phone]){toast('Вы в чёрном списке');mClose();return}
   ST.chats[id]=await fetchChatMeta(id)||ST.chats[id];
   ST.chats[id].members=ST.chats[id].members||{};ST.chats[id].members[U.phone]=1;
@@ -783,59 +790,17 @@ async function viewProfile(ph){ph=ph||U.phone;const mine=ph===U.phone;
   '<div style="padding:10px 8px"><div class="nm">Публикации (истории)</div><div style="display:flex;flex-wrap:wrap;margin-top:8px">'+
   (st.length?st.map((s,i)=>'<div class="story" onclick="viewStoryImg('+i+')"><div class="av"><div class="avatar"><img src="'+s.img+'"></div></div><div class="mut" style="font-size:12px">'+esc(s.cap||'')+'</div></div>').join(''):'<div class="sub">Пока нет публикаций</div>')+'</div></div></div>'}
 function editProfile(){const u=U;
-  mOpen('<div class="nm">Настройки профиля</div>'+
-  '<div style="display:flex;gap:12px;align-items:center;margin-top:10px">'+
-  '<div class="avatar" style="width:56px;height:56px">'+(u.avatar?'<img src="'+esc(u.avatar)+'">':esc((u.name||'?')[0]))+'</div>'+
-  '<div class="pv"><div class="nm">'+esc(u.name||'Без имени')+'</div><div class="sub">'+phShow(U.phone)+'</div>'+
-  '<div class="mrow2" style="margin-top:6px"><button class="btn ghost sm" onclick="prSet(\'avatar\')">📷 Изменить фото</button><button class="btn ghost sm" onclick="prView(\'avatar\')">👁 Посмотреть</button></div></div></div>'+
-  '<div class="mrow2" style="margin-top:8px"><button class="btn ghost sm" onclick="prSet(\'banner\')">🖼 Изменить баннер</button><button class="btn ghost sm" onclick="prView(\'banner\')">👁 Посмотреть</button></div>'+
-  '<label>Имя</label><input id="epN" value="'+esc(u.name||'')+'">'+
-  '<label>Ник (виден как @mynik333)</label><input id="epK" value="'+esc(u.nick||'')+'" placeholder="@mynik333">'+
-  '<label>Описание (о себе, до 2000)</label><textarea id="epA" rows="3" maxlength="2000">'+esc(u.about||'')+'</textarea><div class="cnt" id="epC">'+(u.about||'').length+' / 2000</div>'+
-  '<label>Дата рождения</label><input id="epB" type="date" value="'+esc(u.birth||'')+'">'+
-  '<div class="mrow2" style="margin-top:8px"><button class="btn ghost sm" onclick="prChangePhone()">📱 Изменить номер</button><button class="btn ghost sm" onclick="prShowNumber()">👁 Посмотреть номер</button></div>'+
-  '<div class="mrow2" style="margin-top:8px"><button class="btn ghost sm" onclick="mClose();publishStory()">📷 Публикация</button><button class="btn ghost sm" onclick="mClose();go(\'stories\')">👁 Мои публикации</button></div>'+
-  '<div class="mrow2" style="margin-top:10px"><button class="btn ghost" onclick="mClose()">Отмена</button><button class="btn" onclick="saveProfile()">Сохранить</button></div>');
+  mOpen('<div class="nm">Мой профиль</div>'+
+  '<div class="mrow2" style="margin-top:10px"><button class="btn ghost sm" onclick="prSet(\'avatar\')">📷 Фото</button><button class="btn ghost sm" onclick="prSet(\'banner\')">🖼 Баннер</button></div>'+
+  '<label>Имя</label><input id="epN" value="'+esc(u.name||'')+'"><label>Ник</label><input id="epK" value="'+esc(u.nick||'')+'" placeholder="@nickname"><label>О себе (до 2000)</label><textarea id="epA" rows="3" maxlength="2000">'+esc(u.about||'')+'</textarea><div class="cnt" id="epC">'+(u.about||'').length+' / 2000</div><label>Дата рождения</label><input id="epB" type="date" value="'+esc(u.birth||'')+'">'+
+  '<div class="mrow2"><button class="btn ghost" onclick="mClose()">Отмена</button><button class="btn" onclick="saveProfile()">Сохранить</button></div>');
   $('#epA').oninput=()=>$('#epC').textContent=$('#epA').value.length+' / 2000'}
-function prView(k){const img=k==='avatar'?U.avatar:U.banner;
-  if(!img){toast(k==='avatar'?'Фото не установлено — нажми «Изменить фото»':'Баннер не установлен — нажми «Изменить баннер»');return}
-  mOpen('<div class="nm">'+(k==='avatar'?'Фото профиля':'Баннер профиля')+'</div><img src="'+esc(img)+'" style="width:100%;border-radius:12px;margin:10px 0"><div class="mrow2" style="margin-top:8px"><button class="btn ghost" onclick="mClose()">Закрыть</button></div>')}
-function prShowNumber(){mOpen('<div class="nm">Мой номер</div><div class="nm" style="font-size:24px;margin:10px 0">'+phShow(U.phone)+'</div><div class="sub">Другие пользователи находят тебя по этому номеру.</div><div class="mrow2" style="margin-top:10px"><button class="btn ghost" onclick="mClose()">Закрыть</button><button class="btn" onclick="prChangePhone()">Изменить номер</button></div>')}
-function prSet(k){pickImg(async d=>{U[k]=d;USERS[U.phone]=U;await dbUp('users/'+U.phone,{[k]:d});renderProfileRow();saveProfile()})}
-function prChangePhone(){
-  mOpen('<div class="nm">Изменить номер</div><label>Новый номер телефона</label><input id="epPh" placeholder="+375 XX XXX-XX-XX">'+
-  (U.pass?'<label>Пароль</label><input id="epPw" type="password" placeholder="Подтверди паролем">':'')+
-  '<div class="sub">Профиль, ник, фото и чаты переносятся на новый номер. Старый номер освобождается.</div>'+
-  '<div class="mrow2" style="margin-top:10px"><button class="btn ghost" onclick="mClose()">Отмена</button><button class="btn" onclick="doChangePhone()">Изменить</button></div>')}
-async function doChangePhone(){const np=normPh($('#epPh').value);
-  if(!np||np.replace(/\D/g,'').length<7){toast('Некорректный номер — нужен полный номер');return}
-  if(np===U.phone){toast('Это и есть твой текущий номер');return}
-  if(U.pass){const pv=($('#epPw')||{}).value||'';if(hashPw(pv)!==U.pass){toast('Неверный пароль');return}}
-  const old=U.phone;const ex=await dbGet('users/'+np);
-  if(ex&&(ex.name||ex.pass)){toast('Этот номер уже занят в Borka');return}
-  const u={...U,phone:np};
-  try{await dbSet('users/'+np,u);await dbDel('users/'+old)}catch(e){toast('Не удалось изменить номер');return}
-  for(const cid of Object.keys(ST.chats||{})){
-    const c=ST.chats[cid];
-    if(cid==='notes:'+old){delete ST.chats[cid];c.id='notes:'+np;ST.chats['notes:'+np]=c;continue}
-    if(String(cid).split('_').includes(old)){
-      const nid=cid.split('_').map(x=>x===old?np:x).join('_');
-      if(c.members&&c.members[old]){c.members[np]=c.members[old];delete c.members[old]}
-      if(c.admins&&c.admins[old]){c.admins[np]=c.admins[old];delete c.admins[old]}
-      c.id=nid;ST.chats[nid]=c;delete ST.chats[cid];
-      try{const ms=await dbGet('msgs/'+cid);if(ms){await dbSet('msgs/'+nid,ms);await dbDel('msgs/'+cid)}}catch(e){}
-      await dbUp('uchats/'+np+'/'+nid,{ts:c.ts||now()});await dbDel('uchats/'+old+'/'+cid);
-    }}
-  try{delete window.localStorage['borka_u_'+old]}catch(e){}
-  try{localStorage.setItem('borka_u_'+np,JSON.stringify(u))}catch(e){}
-  U=u;USERS[np]=u;saveS();renderProfileRow();mClose();toast('Номер изменён: '+phShow(np));go('profile',np)}
-async function saveProfile(){U.name=$('#epN').value.trim()||U.name;
-  const nk=$('#epK').value.trim().replace(/^@/,'');
-  if(nk&&!/^[A-Za-z0-9_]{3,20}$/.test(nk)){toast('Ник: только латиница, цифры и _, от 3 до 20 символов');return}
-  U.nick=nk;U.about=$('#epA').value;U.birth=$('#epB').value;
+function prSet(k){pickImg(async d=>{U[k]=d;USERS[U.phone]=U;await dbUp('users/'+U.phone,{[k]:d});renderProfileRow();saveProfile()})
+  editProfile()}
+async function saveProfile(){U.name=$('#epN').value.trim()||U.name;U.nick=$('#epK').value.trim().replace(/^@/,'');
+  U.about=$('#epA').value;U.birth=$('#epB').value;
   await dbUp('users/'+U.phone,{name:U.name,nick:U.nick,about:U.about,birth:U.birth,avatar:U.avatar||'',banner:U.banner||''});
-  USERS[U.phone]=U;try{localStorage.setItem('borka_u_'+U.phone,JSON.stringify(U))}catch(e){}
-  renderProfileRow();saveS();mClose();toast('Профиль сохранён');go('profile',U.phone)}
+  USERS[U.phone]=U;renderProfileRow();saveS();mClose();toast('Профиль сохранён');go('profile',U.phone)}
 /* ===== СТИКЕРЫ ===== */
 function viewStickers(){const pk=ST.packs||{};
   $('#main').innerHTML='<div class="hrow"><div class="pv"><div class="nm">Стикеры</div><div class="sub">Свои наборы · до 100 картинок · шеринг по QR</div></div><button class="btn sm" onclick="packCreate()">＋ Создать стикер</button></div><div class="scroll">'+
@@ -851,20 +816,26 @@ let PKIMGS=[];
 function pickImgs(){$('#fImgs').value='';$('#fImgs').click()}
 async function packSave(){const n=$('#pkN').value.trim();if(!n||!PKIMGS.length){toast('Нужно название и картинки');return}
   const id='pk_'+rid(10);ST.packs=ST.packs||{};ST.packs[id]={name:n,about:$('#pkA').value||'',imgs:PKIMGS};
-  await dbSet('packs/'+id,ST.packs[id]);await dbUp('upacks/'+U.phone+'/'+id,1);saveS();mClose();toast('Набор создан!');viewStickers()}
-function packShare(k){const link=location.origin+location.pathname+'#stick='+k;
-  mOpen('<div class="nm">Поделиться набором</div><div class="sub" style="margin:6px 0;word-break:break-all">'+link+'</div><div style="text-align:center"><div class="qrbox" id="qrT"></div></div><div class="mrow2"><button class="btn ghost" onclick="copyTxt(\''+link+'\')">Копировать</button><button class="btn" onclick="mClose()">Готово</button></div>');
-  if(window.QRCode)try{new QRCode($('#qrT'),{text:link,width:190,height:190})}catch(e){}}
+  await dbSet('packs/'+id,ST.packs[id]);await dbUp('upacks/'+U.phone+'/'+id,1);saveS();mClose();viewStickers();packShare(id)}
+function packShare(k){const p=(ST.packs||{})[k];if(!p){toast('Набор не найден');return}
+  const payload={id:k,name:p.name,about:p.about||'',imgs:[]};let est=b64e(payload).length,dropped=0;
+  for(const im of(p.imgs||[])){const add=Math.ceil(im.length*4/3)+4;if(est+add>28000){dropped++;continue}est+=add;payload.imgs.push(im)}
+  const pl=b64e(payload),link=BK_LINK+'#stick='+k+'~'+pl;
+  const note=dropped?'В ссылку вместились не все стикеры: переданы первые '+payload.imgs.length+' из '+(payload.imgs.length+dropped)+'.':'';
+  shareBox('Ссылка на набор стикеров',link,note)}
 async function packDel(k){if(!confirm('Удалить набор?'))return;delete ST.packs[k];await dbDel('upacks/'+U.phone+'/'+k);saveS();viewStickers()}
-async function stickFromLink(id){const p=await dbGet('packs/'+id);
-  if(!p){toast('Набор не найден');return}
-  mOpen('<div class="nm">'+esc(p.name)+'</div><div class="sub">'+esc(p.about||'')+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">'+(p.imgs||[]).slice(0,12).map(i=>'<img style="width:56px;height:56px;object-fit:cover;border-radius:8px" src="'+i+'">').join('')+'</div><div class="mrow2"><button class="btn ghost" onclick="mClose()">Нет</button><button class="btn" onclick="stickAdd(\''+id+'\')">Добавить стикеры себе</button></div>')}
+async function stickFromLink(v){const parts=String(v).split('~'),id=parts[0],p=parts[1]?b64d(parts[1]):null;
+  if(p){window.__pendPack=p;window.__pendPackId=id;
+    mOpen('<div class="nm">'+esc(p.name||'Стикеры')+'</div><div class="sub">'+esc(p.about||'')+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">'+(p.imgs||[]).slice(0,12).map(i=>'<img style="width:56px;height:56px;object-fit:cover;border-radius:8px" src="'+i+'">').join('')+'</div><div class="sub">Стикеры вшиты в ссылку — добавятся на любом устройстве.</div><div class="mrow2"><button class="btn ghost" onclick="mClose()">Нет</button><button class="btn" onclick="stickAddP()">Добавить стикеры себе</button></div>');return}
+  const p2=await dbGet('packs/'+id);
+  if(!p2){toast('Набор не найден');return}
+  mOpen('<div class="nm">'+esc(p2.name)+'</div><div class="sub">'+esc(p2.about||'')+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">'+(p2.imgs||[]).slice(0,12).map(i=>'<img style="width:56px;height:56px;object-fit:cover;border-radius:8px" src="'+i+'">').join('')+'</div><div class="mrow2"><button class="btn ghost" onclick="mClose()">Нет</button><button class="btn" onclick="stickAdd(\''+id+'\')">Добавить стикеры себе</button></div>')}
 function stickAdd(id){if(!ST.packs[id])dbGet('packs/'+id).then(p=>{if(p){ST.packs[id]=p;dbUp('upacks/'+U.phone+'/'+id,1);saveS()}});mClose();toast('Набор добавлен!');viewStickers()}
 /* ===== ИГРЫ ===== */
 function viewGames(){const my=Object.values(ST.games||{}),pub=[];
   $('#main').innerHTML='<div class="hrow"><div class="pv"><div class="nm">Игры</div><div class="sub">HTML5 и викторины · публичная публикация</div></div><button class="btn sm" onclick="gameNew()">🎮 Создать игру</button></div><div class="scroll">'+
   '<div class="nm" style="margin-bottom:8px">Мои игры</div>'+
-  (my.length?my.map(g=>'<div class="gcard"><div class="nm">'+esc(g.title)+'</div><div class="sub">'+(g.kind==='h'?'HTML5':'Викторина · '+(g.qs||[]).length+' вопросов')+' · '+(g.pub?'публичная':'частная')+'</div><div class="sub">Ссылка: #game='+g.id+'</div><div class="mrow2"><button class="btn sm" onclick="go(\'game\',\''+g.id+'\')">▶ Играть</button><button class="btn ghost sm" onclick="gameShare(\''+g.id+'\')">🔗 Ссылка и QR</button><button class="btn ghost sm" onclick="gamePub(\''+g.id+'\')">'+(g.pub?'Скрыть':'Опубликовать')+'</button></div></div>').join(''):'<div class="sub">Пока нет. Нажми «Создать игру».</div>')+
+  (my.length?my.map(g=>'<div class="gcard"><div class="nm">'+esc(g.title)+'</div><div class="sub">'+(g.kind==='h'?'HTML5':'Викторина · '+(g.qs||[]).length+' вопросов')+' · '+(g.pub?'публичная':'частная')+'</div><div class="sub">Ссылка: '+BK_LINK+'#game='+g.id+'</div><div class="mrow2"><button class="btn sm" onclick="go(\'game\',\''+g.id+'\')">▶ Играть</button><button class="btn ghost sm" onclick="gameShare(\''+g.id+'\')">🔗 Ссылка и QR</button><button class="btn ghost sm" onclick="gamePub(\''+g.id+'\')">'+(g.pub?'Скрыть':'Опубликовать')+'</button></div></div>').join(''):'<div class="sub">Пока нет. Нажми «Создать игру».</div>')+
   '<div class="nm" style="margin:16px 0 8px">Публичные игры Borka</div><div id="pubGames" class="mut">Загружаю…</div></div>';
   dbGet('games').then(gs=>{const list=Object.values(gs||{}).filter(g=>g.pub&&(!ST.games[g.id]||g.owner!==U.phone));
     $('#pubGames').innerHTML=list.length?list.map(g=>'<div class="gcard"><div class="nm">'+esc(g.title)+'</div><div class="sub">'+(g.kind==='h'?'HTML5':'Викторина')+'</div><button class="btn sm" onclick="go(\'game\',\''+g.id+'\')">▶ Играть</button></div>').join(''):'Публичных игр пока нет — опубликуй первую!'});
@@ -882,7 +853,7 @@ function gameChooseVis(kind){const t=$('#gmT').value.trim(),c=$('#gmC').value;
   if(kind==='h')g.code=c;else{g.qs=c.split('\n').filter(l=>l.trim()).map(l=>{const p=l.split('|').map(s=>s.trim());const star=p.findIndex(x=>x.startsWith('*'));const right=star>=0?star:0;
     return{q:p[0].replace('*','').trim(),opts:p.slice(1).map((o,i)=>o.replace('*','').trim()),right}})}
   GAMEPEND=g;
-  const auto=location.origin+location.pathname+'#game='+g.id;
+  const auto=BK_LINK+'#game='+g.id;
   mOpen('<div class="nm">Публикация игры</div><div class="mut" style="margin:6px 0">Частная — только у тебя. Публичная — появится в общем каталоге.</div>'+
   '<div class="mrow2"><button class="btn ghost" onclick="gameFinish(0)">Частная (не публичная)</button><button class="btn" onclick="gameFinish(1)">Публичная</button></div>'+
   '<label>Ссылка (можно не вводить — Borka сама подберёт)</label><input id="gmL" placeholder="'+auto+'">'+
@@ -892,11 +863,15 @@ function gameFinish(pub){const g=GAMEPEND;if(!g)return;g.pub=!!pub||+g.pub;
   const l=$('#gmL')?$('#gmL').value.trim():'';
   ST.games=ST.games||{};ST.games[g.id]=g;
   dbSet('games/'+g.id,g);dbUp('ugames/'+U.phone+'/'+g.id,1);
-  saveS();window.GAMEPEND=null;mClose();toast('Игра готова! Ссылка: #game='+g.id);viewGames()}
+  saveS();window.GAMEPEND=null;mClose();viewGames();gameShare(g.id)}
 function gamePub(id){const g=ST.games[id];g.pub=!g.pub;dbSet('games/'+g.id,g);viewGames();toast(g.pub?'Игра публичная':'Игра частная')}
-function gameShare(id){const link=location.origin+location.pathname+'#game='+id;
-  mOpen('<div class="nm">Ссылка на игру</div><div class="sub" style="word-break:break-all">'+link+'</div><div style="text-align:center;margin:10px"><div class="qrbox" id="qrT"></div></div><div class="mrow2"><button class="btn ghost" onclick="copyTxt(\''+link+'\')">Копировать</button><button class="btn" onclick="mClose()">Готово</button></div>');
-  if(window.QRCode)try{new QRCode($('#qrT'),{text:link,width:190,height:190})}catch(e){}}
+function gameShare(id){const g=(ST.games||{})[id];if(!g){toast('Игра не найдена');return}
+  const payload={id:g.id,kind:g.kind,title:g.title,owner:g.owner,pub:!!g.pub,ts:g.ts};
+  if(g.kind==='q')payload.qs=g.qs||[];else payload.code=g.code||'';
+  let note='',pl=b64e(payload);
+  if(pl.length>20000){pl='';note='Игра большая — в ссылку вшито только название. Полный код игры передай файлом, а на этом устройстве игра сохранена.'}
+  const link=BK_LINK+'#game='+g.id+(pl?'~'+pl:'');
+  shareBox('Ссылка на игру',link,note)}
 async function viewGame(id){let g=(ST.games||{})[id];
   if(!g){g=await dbGet('games/'+id);if(!g){$('#main').innerHTML='<div class="scroll"><div class="sub">Игра не найдена</div></div>';return}
     ST.games=ST.games||{};ST.games[id]=g;saveS()}
@@ -1028,20 +1003,15 @@ async function sndTest(k){const isR=k==='ring';
   if(isR){beep(650,.35,0,.2);beep(520,.35,.5,.2)}else{beep(880,.09,0,.12);beep(1180,.12,.1,.1)}}
 async function sndReset(k){const isR=k==='ring';await sndDel(isR?'ring':'msgall');ST.settings[isR?'ringSound':'msgSound']='def';delete SNDCACHE[isR?'ring':'msgall'];saveS();toast('Сброшено');soundSettings()}
 function sndApply(){ST.settings.msgSound=$('#sndMsg').value;ST.settings.ringSound=$('#sndRing').value;const cs={};$$('.csnd').forEach(el=>{if(el.value!=='def')cs[el.dataset.id]=el.value});ST.settings.chatSound=cs;saveS();viewSettings();toast('Звук настроен')}
-function stExport(){ldbInit().then(()=>{const blob=new Blob([JSON.stringify(LDB)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='borka-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Файл сохранён — перенеси его на другое устройство')})}
-function stImport(){pickAny(async f=>{try{const obj=JSON.parse(f.data);if(!obj||typeof obj!=='object'||Array.isArray(obj)){toast('Файл не похож на копию Borka');return}await ldbInit();for(const k in obj)LDB[k]=obj[k];ldbFlush();try{syncTick()}catch(e){}viewSettings();toast('Данные восстановлены — перезагрузи страницу')}catch(e){toast('Не удалось прочитать файл')}})}
-function viewSettings(){const s=ST.settings;if($('#stStoreInfo'))ldbInit().then(()=>{const el=$('#stStoreInfo');if(el)el.textContent='Записей: '+Object.keys(LDB).length+' · занято примерно '+(JSON.stringify(LDB).length/1024).toFixed(0)+' КБ'});
+function viewSettings(){const s=ST.settings;
   $('#main').innerHTML='<div class="hrow"><div class="pv"><div class="nm">Настройки</div><div class="sub">'+phShow(U.phone)+'</div></div></div><div class="scroll">'+
   '<div class="gcard"><div class="nm">Язык интерфейса</div><select id="stL">'+LANGS.map((l,i)=>'<option value="'+i+'"'+(i===(s.langIdx||0)?' selected':'')+'>'+l+'</option>').join('')+'</select><div class="sub" style="margin-top:6px">Основные языки переведены; остальные показываются на английском.</div><button class="btn sm" style="margin-top:8px" onclick="stLang()">Применить</button></div>'+
   '<div class="gcard"><div class="nm">Уведомления 🔔</div><div class="sub">Новые сообщения — даже когда вкладка свёрнута.</div><div class="sub" id="stNp">Статус: '+((window.Notification&&Notification.permission==='granted')?'разрешено':'не разрешено')+'</div><button class="btn sm" style="margin-top:8px" onclick="stNotif()">Разрешить уведомления</button></div>'+
   '<div class="gcard"><div class="nm">Тема 🌗</div><div class="sub">По умолчанию светлая.</div><div class="mrow2"><button class="btn ghost sm" onclick="stTheme(\'light\')">☀️ Светлая</button><button class="btn ghost sm" onclick="stTheme(\'dark\')">🌙 Тёмная</button></div><div class="sub" style="margin-top:6px">Сейчас: '+(s.theme==='dark'?'тёмная':'светлая')+'</div></div>'+
   '<div class="gcard"><div class="nm">Звук 🔊</div><div class="sub">Звук сообщений для всех чатов и любого чата отдельно, звук звонков; можно загрузить свой аудиофайл до 10 МБ.</div><div class="mrow2"><button class="btn sm" onclick="soundSettings()">Настроить звук</button></div><div class="sub" style="margin-top:6px">Сообщения: '+sndLabel(s.msgSound)+' · Звонок: '+sndLabel(s.ringSound)+'</div></div>'+
-  '<div class="gcard"><div class="nm">Хранилище 💾</div><div class="sub">Чаты, профиль и фото хранятся на этом устройстве. Чтобы перенести их на другое устройство — экспортируй файл, а на новом импортируй (или используй перенос по QR в разделе «Устройства»).</div><div class="mrow2"><button class="btn sm" onclick="stExport()">Экспорт всех данных</button><button class="btn ghost sm" onclick="stImport()">Импорт данных</button></div><div class="sub" style="margin-top:6px" id="stStoreInfo">Считаю…</div></div>'+
   '<div class="gcard"><div class="nm">Облачный пароль 🛡</div><div class="sub">Защита входа с любого устройства.</div><div class="mrow2"><input id="stPw" type="password" placeholder="Новый пароль"><button class="btn sm" onclick="stPwSave()">Задать</button></div></div>'+
   '<div class="gcard"><div class="nm">Устройства 📱</div><div class="sub">Добавь новое устройство на свой номер: подключите устройство → отсканируйте QR → выберите аккаунт → вход выполнен.</div><div class="mrow2"><button class="btn sm" onclick="qrConnect()">Подключить устройство</button></div><div class="sub" id="stDev">Активных сессий: '+(accsList().length)+'</div></div>'+
-  '<div class="gcard"><div class="nm">О приложении ℹ</div>'+
-  '<div class="sub">Название: Borka</div><div class="sub">Версия сайта: 1.0</div><div class="sub">Номер сборки: 2026.12.31.2</div><div class="sub">Модель устройства: <span id="stDev2">'+esc(devModel())+'</span></div>'+
-  '<div class="gcard"><div class="nm">Аккаунт</div><div class="mrow2"><button class="btn ghost sm" onclick="addAccount()">＋ Добавить аккаунт ('+accsList().length+'/15)</button><button class="btn dgr sm" onclick="logout()">Выход</button></div><div class="mrow2"><button class="btn dgr sm" onclick="delAccount()">🗑 Удалить аккаунт</button></div></div></div>';modelHi()}
+  '<div class="gcard"><div class="nm">Аккаунт</div><div class="mrow2"><button class="btn ghost sm" onclick="addAccount()">＋ Добавить аккаунт ('+accsList().length+'/15)</button><button class="btn dgr sm" onclick="logout()">Выход</button></div><div class="mrow2"><button class="btn dgr sm" onclick="delAccount()">🗑 Удалить аккаунт</button></div></div></div>'}
 function stLang(){const i=+$('#stL').value;ST.settings.langIdx=i;const idx=i===0?'ru':i===1?'be':'en';
   document.documentElement.lang=idx;saveS();
   const maps={ru:null,be:{'Чаты':'Чаты','Настройки':'Налады','Поиск':'Пошук','Советы':'Парады','Погода':'Надвор’е'},
@@ -1051,25 +1021,26 @@ function stLang(){const i=+$('#stL').value;ST.settings.langIdx=i;const idx=i===0
 function stNotif(){if(!window.Notification){toast('Уведомления не поддерживаются');return}
   Notification.requestPermission().then(p=>{ST.settings.notif=p==='granted';saveS();viewSettings();toast(p==='granted'?'Разрешено':'Отклонено')})}
 async function stPwSave(){const v=$('#stPw').value;if(v.length<4){toast('Минимум 4 символа');return}
-  U.pass=hashPw(v);await dbUp('users/'+U.phone,{pass:U.pass});toast('Облачный пароль задан')}
-function qrConnect(){const code=rid(4)+'-'+rid(2);
-  const accs={};for(const p of accsList()){const u=JSON.parse(localStorage.getItem('borka_u_'+p)||'null');accs[p]={name:u&&u.name||phShow(p)}}
-  const link='https://krestukcorparation-droid.github.io/Borka#qr='+code;
-  dbSet('qr/'+code,{ts:now(),accs});
-  mOpen('<div class="nm">Подключить устройство</div><div class="mut" style="margin:6px 0">На новом устройстве: Вход → QR-код или введи код вручную. Код живёт 30 минут.</div><div style="text-align:center;margin:12px"><div class="qrbox" id="qrT"></div></div><div class="nm" style="text-align:center;font-size:26px;letter-spacing:4px">'+code+'</div><div class="mrow2"><button class="btn" onclick="mClose()">Готово</button></div>');
-  if(window.QRCode)try{new QRCode($('#qrT'),{text:link,width:190,height:190})}catch(e){}}
+  U.pass=hashPw(v);await dbUp('users/'+U.phone,{pass:U.pass});toast('Пароль задан')}
+async function qrConnect(){if(!peer||!peer.open){toast('Соединение устанавливается…');return setTimeout(qrConnect,800)}
+  const digits=U.phone.replace(/\D/g,'');const code=(parseInt(digits,10)^0x5F3759DF).toString(36).toUpperCase();
+  const base='https://krestukcorparation-droid.github.io/Borka/#qr='+code;
+  mOpen('<div class="nm">Подключить устройство</div><div class="mut" style="margin:6px 0">На новом устройстве отсканируй этот QR камерой (или введи код вручную: Вход → QR-код). Оба устройства должны быть с интернетом, а Borka на старом — открыта. Данные идут напрямую, устройство-в-устройство, без облака.</div><div style="text-align:center;margin:12px"><div class="qrbox" id="qrT"></div></div><div class="nm" style="text-align:center;font-size:26px;letter-spacing:4px">'+code+'</div><div class="mut" style="text-align:center;word-break:break-all;font-size:12px">'+esc(base)+'</div><div class="mrow2"><button class="btn" onclick="mClose()">Готово</button></div>');
+  if(window.QRCode)try{new QRCode($('#qrT'),{text:base,width:190,height:190})}catch(e){}
+  else setTimeout(function(){const el=document.querySelector('#qrT');if(el&&!el.firstChild)el.innerHTML='<div class="mut" style="font-size:12px;max-width:180px">QR не загрузился — введи код вручную на новом устройстве</div>'},2500)}
 /* ===== ЗАПУСК ===== */
 addEventListener('hashchange',()=>{if(!U)return;const h=location.hash;
   if(h.startsWith('#join='))joinFromLink(decodeURIComponent(h.slice(6)));
   else if(h.startsWith('#stick='))stickFromLink(decodeURIComponent(h.slice(7)));
-  else if(h.startsWith('#game='))go('game',decodeURIComponent(h.slice(6)));
-  else if(h.startsWith('#qr='))qrAuto(decodeURIComponent(h.slice(4)))});
-(async()=>{try{await ldbInit();$('#cloudStat').textContent='Готово 💾'}catch(e){$('#cloudStat').textContent='Готово 💾'}
-  const qh=location.hash;
-  if(qh.startsWith('#qr=')){$('#login').style.display='flex';lTab(2);$('#qrCode').value=decodeURIComponent(qh.slice(4));$('#lMsg').textContent='Входим по коду…';doQrLogin();return}
+  else if(h.startsWith('#game='))recvGame(decodeURIComponent(h.slice(6)))});
+(async()=>{try{await dbGet('users');$('#cloudStat').textContent='База на устройстве 💾'}catch(e){$('#cloudStat').textContent='База на устройстве 💾'}
   const last=localStorage.getItem('borka_last');
   if(last){const cu=localStorage.getItem('borka_u_'+last);
     if(cu){try{await enterApp(last,JSON.parse(cu));return}catch(e){}}}
+  const qh=location.hash||'';
+  if(qh.indexOf('#qr=')===0){let code='';try{code=decodeURIComponent(qh.slice(4)).toUpperCase().replace(/[^A-Z0-9]/g,'')}catch(e){}
+    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    if(/^[A-Z0-9]{6,12}$/.test(code)){lTab(2);$('#qrCode').value=code;$('#lMsg').textContent='Код из QR: '+code+' — входим…';setTimeout(doQrLogin,200);return}}
   if(window.Notification&&Notification.permission==='granted')0})();
 setInterval(()=>{if(!U)return;
   localStorage.setItem('borka_u_'+U.phone,JSON.stringify(U))},10000);
