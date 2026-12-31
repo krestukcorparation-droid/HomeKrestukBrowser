@@ -23,11 +23,11 @@ body.dark .engine.active{background:rgba(240,240,250,.95)}
 .engine[data-k="google"] img{height:26px}
 .engine[data-k="bing"] img{height:30px}
 main{max-width:1150px;margin:0 auto;padding:0 14px 40px}
-.searchbox{max-width:660px;margin:28px auto 10px;display:flex;background:var(--panel);border-radius:28px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.22)}
+.searchbox{max-width:660px;margin:28px auto 10px;display:flex;background:var(--panel);border-radius:28px;box-shadow:0 4px 18px rgba(0,0,0,.22);position:relative;z-index:5}
 .searchbox input{flex:1;min-width:0;border:none;outline:none;padding:14px 20px;font-size:17px;color:var(--text);background:transparent}
 .searchbox button{border:none;background:var(--accent);color:#fff;padding:0 22px;font-size:15px;font-weight:600;cursor:pointer}
 .searchbox button:hover{filter:brightness(1.08)}
-.searchbox #bmBtn{background:var(--panel);color:var(--text);border-left:1px solid rgba(0,0,0,.12)}
+.searchbox #bmBtn{background:var(--panel);color:var(--text);border-left:1px solid rgba(0,0,0,.12);border-radius:0 28px 28px 0}
 .geo-row{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
 .geo-btn{border:none;background:rgba(255,255,255,.8);color:#1b1b1f;border-radius:18px;padding:7px 14px;font-size:13px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .geo-btn:hover{background:#fff}
@@ -103,6 +103,20 @@ body.dark .city-search input{background:rgba(40,40,55,.85);color:#fff}
 body.dark .city-item{color:#eee;border-color:#3a3a4a}
 body.dark .city-item .ci-sub{color:#9a9aa5}
 body.dark .city-item:hover{background:#2b2b40}
+.hist-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:70;max-height:260px;overflow-y:auto;display:none;text-align:left}
+.hist-drop.open{display:block}
+.hd-head{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;font-size:11px;color:#777;border-bottom:1px solid #eee;position:sticky;top:0;background:#fff}
+.hd-clear{background:none;border:none;color:#c33;font-size:11px;cursor:pointer;padding:2px 4px}
+.hd-item{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:#1b1b1f;border-bottom:1px solid #f2f2f2}
+.hd-item:last-child{border-bottom:none}
+.hd-item:hover{background:#eef6fd}
+.hd-item .hd-ico{flex:none;opacity:.55}
+.hd-item .hd-q{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd-item time{font-size:10px;color:#999;flex:none}
+body.dark .hist-drop{background:#26263a;color:#eee}
+body.dark .hd-head{background:#26263a;border-color:#3a3a4a;color:#9a9aa5}
+body.dark .hd-item{color:#eee;border-color:#33334a}
+body.dark .hd-item:hover{background:#2b2b40}
 .weather svg{width:26px;height:26px;flex:none}
 .weather .w-txt{line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weather.loading{opacity:.65}
@@ -220,6 +234,7 @@ body.dark .acc-pill{background:rgba(40,40,55,.9);color:#fff}
     <input type="text" id="searchInput" placeholder="Поиск в Яндексе или ссылка на сайт">
     <button type="button" class="mini" id="micBtn" title="Голосовой поиск"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button><button type="button" class="mini" id="imgBtn" title="Поиск по картинке"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 12.5l2.5 3 3.5-4.5 4.5 6h-15l4.5-4.5z"/><circle cx="8" cy="8" r="1.6"/></svg></button><button type="submit">Найти</button>
     <button type="button" id="bmBtn" title="Добавить в закладки без перехода">&#128278; В закладки</button>
+    <div class="hist-drop" id="histDrop"></div>
   </form>
   <div class="ai-box">
     <div class="ai-head"><span class="ai-ava" aria-hidden="true"><svg viewBox="0 0 64 64" width="38" height="38"><defs><linearGradient id="denG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5cff"/><stop offset="1" stop-color="#3d7bff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#denG)"/><rect x="18" y="20" width="28" height="22" rx="9" fill="#fff"/><circle cx="26" cy="30" r="3.2" fill="#3d2d7a"/><circle cx="38" cy="30" r="3.2" fill="#3d2d7a"/><rect x="29.6" y="10" width="4.8" height="9" rx="2.4" fill="#fff"/><circle cx="32" cy="9.6" r="3.2" fill="#ffe066"/><path d="M24 46c0 4.6 3.4 7.6 8 7.6s8-3 8-7.6" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/><rect x="30.4" y="51.6" width="3.2" height="4.6" rx="1.6" fill="#fff"/></svg></span><span class="ai-name">Денис</span><button type="button" class="ai-voice" id="aiVoiceBtn" title="Озвучивать ответы Дениса">&#128266;<span class="v-txt">Голос</span></button></div>
@@ -417,7 +432,7 @@ try{S=JSON.parse(localStorage.getItem(LS+"state")||"null")||{}}catch(e){S={}}
 S.engine=S.engine||"yandex";
 S.bg=S.bg||{t:"color",v:"#00A2E8"};
 S.bm=Array.isArray(S.bm)?S.bm:DEFAULT_BM.slice();
-S.sh=Array.isArray(S.sh)?S.sh:[];
+S.sh=Array.isArray(S.sh)?S.sh:[];S.sh=S.sh.map(function(x){return typeof x==="string"?{q:x,t:null}:x});
 S.vh=Array.isArray(S.vh)?S.vh:[];
 S.geo=S.geo||null;
 S.ngeo=(S.ngeo&&S.ngeo.city)?S.ngeo:null;
@@ -583,7 +598,7 @@ function addAutoBookmark(label,url,isQ){
 }
 
 /* --- история --- */
-function addSearch(q){S.sh.unshift(q);S.sh=S.sh.slice(0,200);save()}
+function addSearch(q,t){if(S.sh.length&&S.sh[0].q===q)S.sh[0].t=t||Date.now();else S.sh.unshift({q:q,t:t||Date.now()});S.sh=S.sh.slice(0,200);save()}
 function addVisit(n,u){S.vh.unshift({n:n,u:u,t:Date.now()});S.vh=S.vh.slice(0,500);save()}
 function fmtTime(t){if(!t)return"";var d=new Date(t),now=Date.now(),m=Math.floor((now-t)/60000);
   if(m<1)return"только что";if(m<60)return m+" мин назад";if(m<1440)return Math.floor(m/60)+" ч назад";
@@ -591,7 +606,7 @@ function fmtTime(t){if(!t)return"";var d=new Date(t),now=Date.now(),m=Math.floor
 function renderHistory(){
   var hs=$("histSearch"),hv=$("histVisit");
   hs.innerHTML=S.sh.length?"":"<div class=hist-empty>Поиск пока пуст</div>";
-  S.sh.slice(0,60).forEach(function(q){var d=document.createElement("div");d.className="hist-item";d.innerHTML="<span>"+esc(q)+"</span><time>"+fmtTime(S.sh_t||"")+"</time>";hs.appendChild(d)});
+  S.sh.slice(0,60).forEach(function(it){var d=document.createElement("div");d.className="hist-item";d.innerHTML="<span>"+esc(it.q)+"</span><time>"+fmtTime(it.t)+"</time>";hs.appendChild(d)});
   hv.innerHTML=S.vh.length?"":"<div class=hist-empty>Посещений пока нет</div>";
   S.vh.slice(0,60).forEach(function(v){var d=document.createElement("div");d.className="hist-item";d.innerHTML='<a href="'+esc(v.u)+'" target="_blank" rel="noopener">'+esc(v.n||v.u)+"</a><time>"+fmtTime(v.t)+"</time>";d.querySelector("a").onclick=function(e){e.preventDefault();location.href=v.u};hv.appendChild(d)});
 }
@@ -623,6 +638,36 @@ $("bmBtn").onclick=function(){
   setTimeout(function(){b.classList.remove("added");b.innerHTML="&#128278; В закладки"},1400);
   $("searchInput").value="";
 };
+/* --- история поиска: подсказки под полем --- */
+var histDrop=$("histDrop"),histOpen=false;
+function renderHistDrop(){
+  var v=$("searchInput").value.trim().toLowerCase(),list=S.sh.slice(0,12);
+  if(v)list=list.filter(function(x){return x.q.toLowerCase().indexOf(v)>-1});
+  if(!list.length){closeHist();return}
+  histDrop.innerHTML='<div class="hd-head">История поиска<button type="button" class="hd-clear">Очистить</button></div>';
+  list.forEach(function(it){
+    var d=document.createElement("div");d.className="hd-item";
+    d.innerHTML='<span class="hd-ico">&#128337;</span><span class="hd-q">'+esc(it.q)+'</span><time>'+(it.t?fmtTime(it.t):"")+'</time>';
+    d.onclick=function(){$("searchInput").value=it.q;closeHist();doSearch(it.q)};
+    histDrop.appendChild(d);
+  });
+  var c=histDrop.querySelector(".hd-clear");
+  c.onclick=function(e){e.stopPropagation();S.sh=[];save();closeHist();renderHistory()};
+  histDrop.classList.add("open");histOpen=true;
+}
+function closeHist(){histDrop.classList.remove("open");histOpen=false}
+function doSearch(v){
+  var url,isQ=false;
+  if(/^(https?:\/\/|www\.)/i.test(v)){url=v.indexOf("://")<0?"https://"+v:v}
+  else if(/^[^\s]+\.[a-zA-Zа-яА-ЯёЁ]{2,}([\/#?].*)?$/.test(v)){url="https://"+v}
+  else{url=ENGINES[S.engine].tpl.replace("{q}",encodeURIComponent(v));isQ=true}
+  addVisit(v,url);addAutoBookmark(v,url,isQ);location.href=url;
+}
+$("searchInput").addEventListener("focus",function(){renderHistDrop()});
+$("searchInput").addEventListener("input",function(){renderHistDrop()});
+$("searchInput").addEventListener("blur",function(){setTimeout(function(){if(!histDrop.matches(":hover"))closeHist()},180)});
+document.addEventListener("click",function(e){if(histOpen&&!histDrop.contains(e.target)&&e.target!==$("searchInput"))closeHist()});
+
 /* --- новости --- */
 var PROXIES=[function(u){return "https://api.allorigins.win/raw?url="+encodeURIComponent(u)},function(u){return "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)},function(u){return "https://corsproxy.io/?url="+encodeURIComponent(u)},function(u){return "https://api.allorigins.win/get?url="+encodeURIComponent(u)}];
 var FEEDS_RU=[{u:"https://ria.ru/rss/",n:"РИА Новости"},{u:"https://lenta.ru/rss/",n:"Lenta.ru"},{u:"https://www.gazeta.ru/export/rss/lenta/news.xml",n:"Gazeta.ru"},{u:"https://news.google.com/rss?hl=ru&gl=RU&ceid=RU:ru",n:"Google Новости"}];
@@ -1119,7 +1164,7 @@ function trimA(t,n){t=String(t||"").trim().replace(/\s+/g," ");if(t.length<=n)re
 Q("aiForm").onsubmit=function(e){
   e.preventDefault();
   var q=Q("aiInput").value.trim();if(!q)return;
-  clearTimeout(aiT);aiLoad();
+  addSearch(q);clearTimeout(aiT);aiLoad();
   aiT=setTimeout(function(){
     var isUrl=/^(https?:\/\/|www\.)/i.test(q);
     if(isUrl){open_(q.indexOf("http")===0?q:"https://"+q);return}
