@@ -221,12 +221,12 @@ let U=null, ST=null, ROUTE={name:'chats',arg:null}, SYNC=null, LASTMSG={};
 function saveS(){if(U)try{localStorage.setItem('borka_st_'+U.phone,JSON.stringify(ST))}catch(e){console.warn('переполнение',e)}}
 function loadS(p){try{ST=JSON.parse(localStorage.getItem('borka_st_'+p))||null}catch(e){ST=null}
   ST=ST||{chats:{},contacts:{},packs:{},stories:[],calls:[],settings:{lang:'ru',units:'c',wind:'kmh',geoAuto:false,notif:true},drafts:{}}}
-function dbUrl(p){p=String(p||'');if(!p.startsWith('/'))p='/'+p;if(!p.includes('?')&&!p.endsWith('.json'))p=p+'.json';return FB_URL+p}
-async function dbGo(p,opt){for(let i=0;i<3;i++){const c=new AbortController();const t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(dbUrl(p),Object.assign({},opt||{},{signal:c.signal}));if(r)return r}catch(e){}finally{clearTimeout(t)}if(i<2)await new Promise(z=>setTimeout(z,400*(i+1)))}return null}
-async function dbGet(p){const r=await dbGo(p);if(!r||!r.ok)return null;try{return await r.json()}catch(e){return null}}
-async function dbSet(p,v){if(v===undefined)return false;const r=await dbGo(p,{method:'PUT',body:JSON.stringify(v)});return !!(r&&r.ok)}
-async function dbUp(p,v){if(v===undefined)return false;const r=await dbGo(p,{method:'PATCH',body:JSON.stringify(v)});return !!(r&&r.ok)}
-async function dbDel(p){const r=await dbGo(p,{method:'DELETE'});return !!(r&&r.ok)}
+function fbUrl(p){p=String(p||'').replace(/^\/+/, '');const q=p.indexOf('?');let path=q<0?p:p.slice(0,q),query=q<0?'':p.slice(q+1);if(!path.endsWith('.json'))path+='.json';return FB_URL+'/'+path+(query?'?'+query:'')}
+async function fbFetch(p,opt,tries){tries=tries||3;opt=opt||{};for(let i=0;i<tries;i++){const c=new AbortController();const t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(fbUrl(p),Object.assign({signal:c.signal},opt));clearTimeout(t);if(r.status>=500&&i<tries-1){await new Promise(res=>setTimeout(res,600*(i+1)));continue}return r}catch(e){clearTimeout(t);if(i<tries-1){await new Promise(res=>setTimeout(res,600*(i+1)))}else return null}}return null}
+async function dbGet(p){const r=await fbFetch(p);try{return r&&r.ok?await r.json():null}catch(e){return null}}
+async function dbSet(p,v){if(v===undefined)return false;const r=await fbFetch(p,{method:'PUT',body:JSON.stringify(v)});return !!(r&&r.ok)}
+async function dbUp(p,v){if(v===undefined)return false;const r=await fbFetch(p,{method:'PATCH',body:JSON.stringify(v)});return !!(r&&r.ok)}
+async function dbDel(p){const r=await fbFetch(p,{method:'DELETE'});return !!(r&&r.ok)}
 function toast(t){const d=document.createElement('div');d.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--acc);padding:10px 18px;border-radius:12px;z-index:200;font-size:14px';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function mOpen(html){$('#mbox').innerHTML=html;$('#modal').classList.add('show')}
 function mClose(){$('#modal').classList.remove('show')}
@@ -288,7 +288,7 @@ async function doQrLogin(){const c=$('#qrCode').value.trim().toUpperCase(),m=$('
 async function qrPick(p){try{await dbSet('devalert/'+p,{model:devModel(),ts:now()})}catch(e){};const u=await dbGet('users/'+p);await enterApp(p,u)}
 /* ===== ЗАПУСК ПРИЛОЖЕНИЯ ===== */
 function bootApp(){$('#login').style.display='none';$('#setup').style.display='none';$('#app').style.display='flex';
-  applyTheme();renderNav();renderProfileRow();loadMyCloud();startSync();checkNotifPerm();initPeer();document.addEventListener("visibilitychange",function(){if(!document.hidden&&U)dbUp("presence/"+U.phone,{ts:now()})});window.addEventListener("pagehide",function(){try{fetch(dbUrl("presence/"+U.phone),{method:"DELETE",keepalive:true})}catch(e){}});
+  applyTheme();renderNav();renderProfileRow();loadMyCloud();startSync();checkNotifPerm();initPeer();document.addEventListener("visibilitychange",function(){if(!document.hidden&&U)dbUp("presence/"+U.phone,{ts:now()})});window.addEventListener("pagehide",function(){try{fetch(FB_URL+"presence/"+U.phone+".json",{method:"DELETE",keepalive:true})}catch(e){}});
   const h=location.hash;if(h.startsWith('#join='))return joinFromLink(decodeURIComponent(h.slice(6)));
   if(h.startsWith('#stick='))return stickFromLink(decodeURIComponent(h.slice(7)));
   if(h.startsWith('#game='))return go('game',decodeURIComponent(h.slice(6)));
@@ -475,7 +475,7 @@ function stopRing(){if(RINGTONE){clearInterval(RINGTONE);RINGTONE=null}if(RINGAU
 function connectedTone(){beep(660,.15,0,.2);beep(660,.15,.22,.2);beep(660,.15,.44,.2)}
 function initPeer(){if(peer)return;makePeer('borka'+U.phone.replace(/\D/g,''),true)}
 function makePeer(id,reg){
-  try{peer=new Peer(id,{debug:1})}catch(e){peer=null;return}
+  try{peer=new Peer(id,{debug:1,config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}})}catch(e){peer=null;return}
   peer.on('open',pid=>{MYPEERID=pid;if(reg)dbUp('peerids/'+U.phone,{pid:pid,ts:now()});dbUp('presence/'+U.phone,{ts:now()})});
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   peer.on('error',e=>{
@@ -947,7 +947,6 @@ addEventListener('hashchange',()=>{if(!U)return;const h=location.hash;
   if(h.startsWith('#join='))joinFromLink(decodeURIComponent(h.slice(6)));
   else if(h.startsWith('#stick='))stickFromLink(decodeURIComponent(h.slice(7)));
   else if(h.startsWith('#game='))go('game',decodeURIComponent(h.slice(6)))});
-dbGet('.info').then(()=>{}).catch(()=>{});
 (async()=>{try{await dbGet('users.json?shallow=true');$('#cloudStat').textContent='Облако: подключено ✅'}catch(e){$('#cloudStat').textContent='Облако: нет связи'}
   const last=localStorage.getItem('borka_last');
   if(last){const cu=localStorage.getItem('borka_u_'+last);
