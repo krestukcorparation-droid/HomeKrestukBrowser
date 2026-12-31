@@ -167,20 +167,69 @@ body.dark .tool-btn{background:rgba(40,40,55,.9);color:#fff}
   .swatches{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
   .mbtn{padding:10px 14px;font-size:14px}
 }
+
+/* --- поиск: голос и картинка --- */
+.searchbox button.mini{background:var(--panel);color:var(--text);border-left:1px solid rgba(0,0,0,.1);padding:0 13px;font-size:17px}
+.searchbox button.mini.listening{animation:vpulse 1s infinite}
+@keyframes vpulse{50%{opacity:.45}}
+/* --- ИИ-помощник --- */
+.ai-box{max-width:660px;margin:10px auto 0;display:flex;flex-direction:column;gap:8px}
+.ai-box form{display:flex;background:var(--panel);border-radius:22px;overflow:hidden;box-shadow:0 3px 14px rgba(0,0,0,.18)}
+.ai-box input{flex:1;min-width:0;border:none;outline:none;padding:12px 18px;font-size:16px;background:transparent;color:var(--text)}
+.ai-box form button{border:none;background:#7b5cff;color:#fff;padding:0 20px;font-weight:600;cursor:pointer}
+.ai-out{background:var(--panel);border-radius:14px;padding:14px 16px;box-shadow:0 3px 14px rgba(0,0,0,.15);font-size:15px;line-height:1.5;color:var(--text)}
+.ai-out h4{margin:0 0 8px;font-size:15px}
+.ai-out .src{margin-top:10px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)}
+.ai-out .src a{display:inline-block;margin:2px 10px 2px 0;color:var(--accent);font-size:13px}
+.ai-out .srcline{color:var(--muted);font-size:12px;margin-top:4px}
+.ai-head{display:flex;align-items:center;gap:8px}
+.ai-ava{width:38px;height:38px;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(90,60,220,.35);flex:none;line-height:0}
+.ai-ava svg{display:block}
+.ai-name{font-weight:700;font-size:16px;color:var(--text)}
+.ai-voice{margin-left:auto;border:none;border-radius:16px;padding:6px 12px;background:var(--panel);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;align-items:center;gap:5px}
+.ai-voice.off{opacity:.55}
+.ai-voice.off .v-txt::after{content:" выкл."}
+.ai-box button.mini{background:var(--panel);color:var(--text);border-left:1px solid rgba(0,0,0,.1);padding:0 13px;font-size:17px}
+.ai-box button.mini.listening{animation:vpulse 1s infinite}
+/* --- аккаунт --- */
+.acc-wrap{display:flex;align-items:center;gap:8px}
+.acc-pill{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.9);border:none;border-radius:20px;padding:4px 12px 4px 4px;cursor:pointer;font-size:13px;font-weight:600;color:#1b1b1f;box-shadow:0 1px 5px rgba(0,0,0,.2)}
+body.dark .acc-pill{background:rgba(40,40,55,.9);color:#fff}
+.acc-ava{width:30px;height:30px;border-radius:50%;background:#00A2E8;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex:none;font-size:14px}
+.acc-ava img{width:100%;height:100%;object-fit:cover}
+.acc-ava.big{width:64px;height:64px;font-size:26px}
+.acc-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.acct-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acct-actions .danger{background:#e5484d;color:#fff}
+.acct-actions .danger:hover{filter:brightness(1.1)}
+.hint2{font-size:12px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;z-index:99;box-shadow:0 4px 16px rgba(0,0,0,.4);opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media(max-width:700px){.acc-pill span.nm{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="wx-box"><div class="city-search"><input type="text" id="cityInput" placeholder="Город или страна…" autocomplete="off"><div class="city-list" id="cityList"></div></div><button class="weather" id="weatherBtn" title="Обновить погоду"><span id="wIco"></span><span class="w-txt" id="wTxt">Погода…</span></button></div>
   <div class="engines" id="engines"></div>
+  <div class="acc-wrap" id="accWrap"></div>
   <button class="gear" id="settingsBtn" title="Настройки">&#9881;</button>
 </header>
 <main>
   <form class="searchbox" id="searchForm" autocomplete="off">
     <input type="text" id="searchInput" placeholder="Поиск в Яндексе или ссылка на сайт">
-    <button type="submit">Найти</button>
+    <button type="button" class="mini" id="micBtn" title="Голосовой поиск"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button><button type="button" class="mini" id="imgBtn" title="Поиск по картинке"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 12.5l2.5 3 3.5-4.5 4.5 6h-15l4.5-4.5z"/><circle cx="8" cy="8" r="1.6"/></svg></button><button type="submit">Найти</button>
     <button type="button" id="bmBtn" title="Добавить в закладки без перехода">&#128278; В закладки</button>
   </form>
+  <div class="ai-box">
+    <div class="ai-head"><span class="ai-ava" aria-hidden="true"><svg viewBox="0 0 64 64" width="38" height="38"><defs><linearGradient id="denG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5cff"/><stop offset="1" stop-color="#3d7bff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#denG)"/><rect x="18" y="20" width="28" height="22" rx="9" fill="#fff"/><circle cx="26" cy="30" r="3.2" fill="#3d2d7a"/><circle cx="38" cy="30" r="3.2" fill="#3d2d7a"/><rect x="29.6" y="10" width="4.8" height="9" rx="2.4" fill="#fff"/><circle cx="32" cy="9.6" r="3.2" fill="#ffe066"/><path d="M24 46c0 4.6 3.4 7.6 8 7.6s8-3 8-7.6" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/><rect x="30.4" y="51.6" width="3.2" height="4.6" rx="1.6" fill="#fff"/></svg></span><span class="ai-name">Денис</span><button type="button" class="ai-voice" id="aiVoiceBtn" title="Озвучивать ответы Дениса">&#128266;<span class="v-txt">Голос</span></button></div>
+    <form id="aiForm" autocomplete="off">
+      <input type="text" id="aiInput" placeholder="Денис: спросите что угодно — ответ и источники появятся здесь">
+      <button type="button" class="mini" id="aiMicBtn" title="Спросить голосом"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button>
+      <button type="submit">Спросить</button>
+    </form>
+    <div class="ai-out" id="aiOut" hidden></div>
+  </div>
   <div class="geo-row">
     <button class="geo-btn" id="geoBtn">&#128205; Новости по моему местоположению</button>
     <span class="geo-info" id="geoInfo"></span>
@@ -230,6 +279,14 @@ body.dark .tool-btn{background:rgba(40,40,55,.9);color:#fff}
       <div class="btnrow" id="engineBtns"></div>
     </div>
     <div class="row">
+      <label>Голос Дениса</label>
+      <div class="btnrow">
+        <select id="denVoice" style="padding:8px 10px;border-radius:9px;border:1px solid rgba(128,128,128,.3);background:var(--panel);color:var(--text);font-size:13px;max-width:260px"></select>
+        <button class="mbtn" id="denTest">Послушать</button>
+      </div>
+      <div class="hint" style="margin-top:6px;font-size:12px;opacity:.75">Выберите, каким голосом Денис читает ответы вслух. Кнопка «Голос» рядом с его именем включает и выключает озвучивание.</div>
+    </div>
+    <div class="row">
       <label>Геолокация новостей</label>
       <div class="btnrow">
         <button class="mbtn" id="geoBtn2">&#128205; Разрешить геолокацию</button>
@@ -272,6 +329,84 @@ body.dark .tool-btn{background:rgba(40,40,55,.9);color:#fff}
   </div>
 </div>
 
+
+<div class="overlay" id="loginOverlay">
+  <div class="modal">
+    <button class="mclose" data-close="loginOverlay">&#10005;</button>
+    <h3>Вход в аккаунт</h3>
+    <div class="row">
+      <label>Вход через Яндекс ID</label>
+      <button class="mbtn pri" id="yaLoginBtn">&#9728; Войти через Яндекс ID</button>
+      <div class="hint" style="font-size:12px;color:var(--muted);margin-top:6px">После входа вернётесь на эту страницу: фото и имя подтянутся автоматически.</div>
+    </div>
+    <div class="row">
+      <label>Мой аккаунт: почта или логин</label>
+      <input type="text" id="lgLogin" placeholder="почта или логин">
+    </div>
+    <div class="row">
+      <label>Пароль</label>
+      <input type="password" id="lgPass">
+    </div>
+    <div class="row btnrow">
+      <button class="mbtn pri" id="lgBtn">Войти</button>
+      <button class="mbtn" id="lgToReg">Нет аккаунта — зарегистрироваться</button>
+    </div>
+    <div class="row" id="regBlock" hidden>
+      <label>Регистрация нового аккаунта</label>
+      <div class="row"><label>Имя</label><input id="rgName"></div>
+      <div class="row"><label>Логин</label><input id="rgLogin"></div>
+      <div class="row"><label>Почта</label><input type="email" id="rgEmail"></div>
+      <div class="row"><label>Пароль</label><input type="password" id="rgPass"></div>
+      <div class="row"><label>Телефон</label><input id="rgPhone" placeholder="+375&#8230;"></div>
+      <div class="row"><label>Дата рождения</label><input type="date" id="rgBirth"></div>
+      <div class="row btnrow"><button class="mbtn pri" id="rgBtn">Зарегистрироваться</button></div>
+    </div>
+    <div class="hint2" id="lgMsg" style="margin-top:6px"></div>
+  </div>
+</div>
+
+<div class="overlay" id="accOverlay">
+  <div class="modal">
+    <button class="mclose" data-close="accOverlay">&#10005;</button>
+    <h3>Мой аккаунт</h3>
+    <div class="acc-head"><div class="acc-ava big" id="accAva2"></div><div><b id="accName2"></b><div class="hint2" id="accType"></div></div></div>
+    <div class="row"><label>Фото профиля</label><div class="btnrow"><button class="mbtn pri" id="avaFileBtn">Загрузить фото</button><button class="mbtn" id="avaReset" hidden>Убрать фото</button></div><input type="file" id="avaFile" accept="image/*" style="display:none"></div>
+    <div class="row"><label>Имя</label><input id="pfName"></div>
+    <div class="row"><label>Дата рождения</label><input type="date" id="pfBirth"></div>
+    <div class="row"><label>Телефон</label><input id="pfPhone"></div>
+    <div class="row"><label>Почта</label><input id="pfEmail"></div>
+    <div class="row"><label>Логин</label><input id="pfLogin"></div>
+    <div class="row"><label>Новый пароль</label><input type="password" id="pfPass" placeholder="оставьте пустым, чтобы не менять"></div>
+    <div class="row btnrow">
+      <button class="mbtn pri" id="pfSave">Сохранить изменения</button>
+      <button class="mbtn" id="pfLogout">Выйти из аккаунта</button>
+      <button class="mbtn danger" id="pfDelete">Удалить аккаунт</button>
+    </div>
+    <div class="hint2" id="pfMsg"></div>
+    <div class="hint2" id="yaNote" hidden>Данные Яндекс ID (почта и логин) менять нельзя — они принадлежат Яндексу.</div>
+  </div>
+</div>
+
+<div class="overlay" id="imgSearchOverlay">
+  <div class="modal">
+    <button class="mclose" data-close="imgSearchOverlay">&#10005;</button>
+    <h3>Поиск по картинке</h3>
+    <div class="row">
+      <label>Картинка с устройства</label>
+      <div class="btnrow"><button class="mbtn pri" id="imgFileBtn">Выбрать картинку</button><input type="file" id="imgFile" accept="image/*" style="display:none"></div>
+      <div class="hint" style="font-size:12px;color:var(--muted);margin-top:6px">Откроется Google Lens — там выберите этот файл ещё раз (браузеры не дают сайтам передавать файлы напрямую).</div>
+    </div>
+    <div class="row">
+      <label>Или ссылка на картинку</label>
+      <input type="text" id="imgUrl" placeholder="https://&#8230;.jpg">
+      <div class="btnrow" style="margin-top:8px">
+        <button class="mbtn pri" id="imgUrlYa">Яндекс</button>
+        <button class="mbtn" id="imgUrlGo">Google Lens</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
 var LS="glp_";
@@ -286,6 +421,7 @@ S.sh=Array.isArray(S.sh)?S.sh:[];
 S.vh=Array.isArray(S.vh)?S.vh:[];
 S.geo=S.geo||null;
 S.ngeo=(S.ngeo&&S.ngeo.city)?S.ngeo:null;
+if(S.dn===undefined)S.dn=true;S.dv=S.dv||"";
 var SNAKE_ICON="data:image/png;base64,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";
 function save(){try{localStorage.setItem(LS+"state",JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","\u0022":"&quot;","\u0027":"&#39;"})[c]})}
@@ -797,6 +933,282 @@ $("newsCityInput").addEventListener("keydown",function(e){
 });
 $("newsRefr").onclick=function(){this.classList.add("spin");loadNews()};
 document.addEventListener("click",function(e){if(!e.target.closest(".city-search")){closeCity();closeNewsCity()}});})();
+</script>
+
+<script>
+/* ================= аккаунты, ИИ, голос, поиск по картинке ================= */
+(function(){
+var Q=function(id){return document.getElementById(id)};
+var LS="glp_";
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}
+function open_(u){window.open(u,"_blank")}
+function fetchJ(url,ms){return Promise.race([fetch(url).then(function(r){if(!r.ok)throw 0;return r.json()}),new Promise(function(_,rej){setTimeout(function(){rej(0)},ms||8000)})]).catch(function(){return null})}
+var tOut=null;
+function toast(t){var d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);requestAnimationFrame(function(){d.classList.add("on")});clearTimeout(tOut);tOut=setTimeout(function(){d.classList.remove("on");setTimeout(function(){d.remove()},400)},3500)}
+document.querySelectorAll(".mclose").forEach(function(b){b.onclick=function(){var o=Q(b.getAttribute("data-close"));if(o)o.classList.remove("open")}});
+
+/* ---------- аккаунты ---------- */
+var YCLIENT="240ad252472748139e0cba878d57b3db";
+var REDIRECT="https://krestukcorparation-droid.github.io/HomeKrestukBrowser";
+var UK=LS+"users", SESSION=LS+"session", YPROF=LS+"yaprof";
+function getUsers(){try{return JSON.parse(localStorage.getItem(UK)||"{}")}catch(e){return{}}}
+function setUsers(u){localStorage.setItem(UK,JSON.stringify(u))}
+function getS(){try{return JSON.parse(localStorage.getItem(SESSION)||"null")}catch(e){return null}}
+function setS(u){if(u)localStorage.setItem(SESSION,JSON.stringify(u));else localStorage.removeItem(SESSION);renderAcc()}
+function sha(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return("0"+x.toString(16)).slice(-2)}).join("")})}
+
+/* Яндекс ID: ловим токен в адресе страницы */
+var hv=location.hash;
+if(hv.indexOf("access_token=")>-1){
+  var pp=new URLSearchParams(hv.slice(1)), tk=pp.get("access_token");
+  if(tk){
+    fetch("https://login.yandex.ru/info",{headers:{Authorization:"OAuth "+tk}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(info){
+      var av=info.default_avatar_id?("https://avatars.yandex.net/get-yandex-avatars/"+(info.is_empty?"200":"0")+"/"+info.default_avatar_id):null;
+      setS({type:"ya",token:tk,login:info.login||"",name:info.display_name||info.real_name||info.login||"",avatar:av,birthday:info.birthday||"",email:info.default_email||info.login||"",phone:(info.default_phone&&info.default_phone.number)?info.default_phone.number:""});
+      history.replaceState(null,"",location.pathname+location.search);
+      toast("Вы вошли через Яндекс ID");
+    }).catch(function(){toast("Яндекс ID: не удалось получить профиль — попробуйте войти снова")});
+  }
+}
+
+function initials(n){n=(n||"").trim();if(!n)return"?";var p=n.split(/\s+/);return(p.length>1?p[0][0]+p[1][0]:n[0]).toUpperCase()}
+function renderAcc(){
+  var w=Q("accWrap"),u=getS();
+  if(!u){w.innerHTML='<button class="geo-btn" id="openLoginBtn">Войти</button>';Q("openLoginBtn").onclick=openLogin;return}
+  w.innerHTML='<button class="acc-pill" id="accPill"><span class="acc-ava" id="accAva1"></span><span class="nm">'+esc(u.name||u.login)+"</span></button>";
+  var a=Q("accAva1");
+  if(u.avatar)a.innerHTML='<img src="'+esc(u.avatar)+'" alt="">';else a.textContent=initials(u.name||u.login);
+  Q("accPill").onclick=openAcc;
+}
+function openLogin(){Q("lgMsg").textContent="";Q("loginOverlay").classList.add("open")}
+Q("lgToReg").onclick=function(){var r=Q("regBlock");r.hidden=!r.hidden;Q("lgToReg").textContent=r.hidden?"Нет аккаунта — зарегистрироваться":"Скрыть регистрацию"};
+Q("yaLoginBtn").onclick=function(){location.href="https://oauth.yandex.ru/authorize?response_type=token&client_id="+YCLIENT+"&redirect_uri="+encodeURIComponent(REDIRECT)};
+Q("lgBtn").onclick=function(){
+  var l=Q("lgLogin").value.trim().toLowerCase(),p=Q("lgPass").value,msg=Q("lgMsg");
+  if(!l||!p){msg.textContent="Введите логин и пароль";return}
+  var us=getUsers(),found=null;
+  Object.keys(us).forEach(function(k){var x=us[k];if(k.toLowerCase()===l||(x.prof&&x.prof.email||"").toLowerCase()===l)found=k});
+  if(!found){msg.textContent="Аккаунт не найден. Зарегистрируйтесь.";return}
+  sha(p).then(function(h){
+    if(us[found].pass!==h){msg.textContent="Неверный пароль";return}
+    var prof=us[found].prof;prof.login=found;
+    setS(Object.assign({type:"local"},prof));
+    Q("loginOverlay").classList.remove("open");toast("Вы вошли: "+(prof.name||found));
+  });
+};
+Q("rgBtn").onclick=function(){
+  var name=Q("rgName").value.trim(),l=Q("rgLogin").value.trim(),em=Q("rgEmail").value.trim(),p=Q("rgPass").value,ph=Q("rgPhone").value.trim(),bd=Q("rgBirth").value,msg=Q("lgMsg");
+  if(!name||!l||!p){msg.textContent="Заполните имя, логин и пароль";return}
+  if(em&&em.indexOf("@")<0){msg.textContent="Проверьте почту";return}
+  if(p.length<4){msg.textContent="Пароль — минимум 4 символа";return}
+  var us=getUsers();
+  if(us[l]){msg.textContent="Такой логин уже занят";return}
+  Object.keys(us).forEach(function(k){if((us[k].prof&&us[k].prof.email||"").toLowerCase()===em){msg.textContent="Эта почта уже зарегистрирована";em="__dup__"}});
+  if(em==="__dup__")return;
+  sha(p).then(function(h){
+    us[l]={pass:h,prof:{name:name,email:em,phone:ph,birth:bd,avatar:null}};
+    setUsers(us);
+    setS(Object.assign({type:"local"},us[l].prof,{login:l}));
+    Q("loginOverlay").classList.remove("open");toast("Аккаунт создан. Добро пожаловать, "+name+"!");
+  });
+};
+function openAcc(){
+  var u=getS();if(!u)return openLogin();
+  Q("accOverlay").classList.add("open");
+  Q("accAva2").innerHTML=u.avatar?'<img src="'+esc(u.avatar)+'" alt="">':esc(initials(u.name||u.login));
+  Q("accName2").textContent=u.name||u.login;
+  Q("accType").textContent=u.type==="ya"?"Аккаунт Яндекс ID (@ "+u.login+")":"Локальный аккаунт";
+  Q("pfName").value=u.name||"";Q("pfBirth").value=u.birthday||"";Q("pfPhone").value=u.phone||"";Q("pfEmail").value=u.email||"";Q("pfLogin").value=u.login||"";
+  Q("pfPass").value="";Q("pfMsg").textContent="";
+  var ya=u.type==="ya";
+  Q("yaNote").hidden=!ya;Q("pfEmail").readOnly=ya;Q("pfLogin").readOnly=ya;
+  Q("avaReset").hidden=!u.avatar;
+}
+Q("avaFileBtn").onclick=function(){Q("avaFile").click()};
+Q("avaFile").onchange=function(){
+  var f=this.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var c=document.createElement("canvas"),s=Math.min(1,128/Math.max(im.width,im.height));
+      c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      var u=getS();u.avatar=c.toDataURL("image/jpeg",0.85);
+      if(u.type==="ya"){localStorage.setItem(YPROF,JSON.stringify({avatar:u.avatar}))}
+      else{var us=getUsers();if(us[u.login]){us[u.login].prof.avatar=u.avatar;setUsers(us)}}
+      setS(u);openAcc();toast("Фото обновлено");
+    };
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+};
+Q("avaReset").onclick=function(){var u=getS();u.avatar=null;if(u.type==="ya")localStorage.removeItem(YPROF);else{var us=getUsers();if(us[u.login]){us[u.login].prof.avatar=null;setUsers(us)}}setS(u);openAcc()};
+Q("pfSave").onclick=function(){
+  var u=getS(),msg=Q("pfMsg");
+  if(!u)return;
+  var name=Q("pfName").value.trim(),bd=Q("pfBirth").value,ph=Q("pfPhone").value.trim(),em=Q("pfEmail").value.trim(),np=Q("pfPass").value;
+  if(u.type==="ya"){
+    if(np&&np.length<4){msg.textContent="Пароль — минимум 4 символа";return}
+    u.name=name;u.birthday=bd;u.phone=ph;
+    localStorage.setItem(YPROF,JSON.stringify({name:name,birthday:bd,phone:ph,pass:np||null,avatar:u.avatar}));
+  }else{
+    var us=getUsers(),rec=us[u.login];
+    if(!rec){msg.textContent="Аккаунт не найден";return}
+    if(np&&np.length<4){msg.textContent="Пароль — минимум 4 символа";return}
+    rec.prof={name:name,email:em,phone:ph,birth:bd,avatar:u.avatar};
+    var done=function(){setUsers(us);setS(Object.assign({type:"local"},rec.prof,{login:u.login}));openAcc();msg.textContent="Сохранено";toast("Данные аккаунта обновлены")};
+    if(np)sha(np).then(function(h){rec.pass=h;done()});else done();
+    return;
+  }
+  setS(u);openAcc();msg.textContent="Сохранено";toast("Данные аккаунта обновлены");
+};
+Q("pfLogout").onclick=function(){setS(null);Q("accOverlay").classList.remove("open");toast("Вы вышли из аккаунта")};
+Q("pfDelete").onclick=function(){
+  var u=getS();if(!u)return;
+  if(!confirm("Удалить аккаунт \""+(u.name||u.login)+"\"? Это действие нельзя отменить."))return;
+  if(u.type==="local"){var us=getUsers();delete us[u.login];setUsers(us)}
+  localStorage.removeItem(YPROF);setS(null);Q("accOverlay").classList.remove("open");toast("Аккаунт удалён");
+};
+renderAcc();
+/* подмешиваем сохранённые правки профиля Яндекс ID */
+(function(){var u=getS(),y=null;try{y=JSON.parse(localStorage.getItem(YPROF)||"null")}catch(e){}
+  if(u&&u.type==="ya"&&y){if(y.name)u.name=y.name;if(y.birthday)u.birthday=y.birthday;if(y.phone)u.phone=y.phone;if(y.avatar)u.avatar=y.avatar;setS(u)}})();
+
+/* ---------- голосовой поиск ---------- */
+Q("micBtn").onclick=function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("Голосовой поиск не поддерживается этим браузером — попробуйте Chrome");return}
+  var r=new SR();r.lang="ru-RU";r.interimResults=false;
+  this.classList.add("listening");
+  var b=this;
+  r.onresult=function(e){var t=e.results[0][0].transcript;Q("searchInput").value=t;runSearch(t)};
+  r.onend=function(){b.classList.remove("listening")};
+  r.onerror=function(ev){b.classList.remove("listening");toast(ev.error==="not-allowed"?"Дайте доступ к микрофону":"Не расслышал — попробуйте ещё раз")};
+  r.start();
+};
+function eng(){var st=null;try{st=JSON.parse(localStorage.getItem(LS+"state")||"null")}catch(e){}
+  return(st&&st.engine)||"yandex"}
+function engUrl(q){var e=eng();return e==="google"?"https://www.google.com/search?q="+encodeURIComponent(q):e==="bing"?"https://www.bing.com/search?q="+encodeURIComponent(q):"https://yandex.by/search/?text="+encodeURIComponent(q)}
+function runSearch(q){open_(engUrl(q))}
+
+/* ---------- поиск по картинке ---------- */
+Q("imgBtn").onclick=function(){Q("imgSearchOverlay").classList.add("open")};
+Q("imgFileBtn").onclick=function(){Q("imgFile").click()};
+Q("imgFile").onchange=function(){
+  if(this.files[0]){Q("imgSearchOverlay").classList.remove("open");open_("https://lens.google.com/upload?hl=ru");toast("В открывшемся Google Lens нажмите на значок картинки и выберите свой файл")}
+};
+Q("imgUrlYa").onclick=function(){var u=Q("imgUrl").value.trim();if(!u){toast("Вставьте ссылку на картинку");return}Q("imgSearchOverlay").classList.remove("open");open_("https://yandex.by/images/search?rpt=imageview&url="+encodeURIComponent(u))};
+Q("imgUrlGo").onclick=function(){var u=Q("imgUrl").value.trim();if(!u){toast("Вставьте ссылку на картинку");return}Q("imgSearchOverlay").classList.remove("open");open_("https://lens.google.com/uploadbyurl?url="+encodeURIComponent(u))};
+
+/* ---------- ИИ-помощник ---------- */
+var aiT=null;
+function showAI(html){var o=Q("aiOut");o.hidden=false;o.innerHTML=html}
+function aiLoad(){showAI('<div class="srcline">Думаю… ищу в своей базе и в интернете…</div>')}
+function wikiSearch(q){
+  return fetchJ("https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch="+encodeURIComponent(q)+"&srlimit=4&format=json&origin=*").then(function(j){
+    return(j&&j.query&&j.query.search&&j.query.search.length)?j.query.search:null;
+  });
+}
+function wikiExtracts(titles){
+  return fetchJ("https://ru.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&origin=*&redirects=1&titles="+encodeURIComponent(titles.join("|"))).then(function(j){
+    var out={};if(j&&j.query&&j.query.pages)Object.keys(j.query.pages).forEach(function(k){var p=j.query.pages[k];if(p.extract)out[p.title]=p.extract});return out;
+  });
+}
+function trimA(t,n){t=String(t||"").trim().replace(/\s+/g," ");if(t.length<=n)return t;var cut=t.slice(0,n);return cut.slice(0,cut.lastIndexOf(" "))+"…"}
+Q("aiForm").onsubmit=function(e){
+  e.preventDefault();
+  var q=Q("aiInput").value.trim();if(!q)return;
+  clearTimeout(aiT);aiLoad();
+  aiT=setTimeout(function(){
+    var isUrl=/^(https?:\/\/|www\.)/i.test(q);
+    if(isUrl){open_(q.indexOf("http")===0?q:"https://"+q);return}
+    Promise.all([wikiSearch(q),fetchJ("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_redirect=1&skip_disambig=1",6000)]).then(function(rs){
+      var hits=rs[0]||null,ddg=rs[1];
+      var parts=[],srcs=[];
+      if(ddg&&ddg.AbstractText){parts.push(esc(trimA(ddg.AbstractText,500)));if(ddg.AbstractURL)srcs.push({n:"DuckDuckGo",u:ddg.AbstractURL})}
+      if(hits){
+        wikiExtracts(hits.slice(0,3).map(function(h){return h.title})).then(function(ex){
+          var main=null;
+          hits.forEach(function(h){var t=h.title;if(!main&&ex[t])main={t:t,e:ex[t]}});
+          if(main){
+            if(parts.length)parts.push("");
+            parts.push(esc(trimA(main.e,650)));
+            srcs.push({n:"Википедия — "+main.t,u:"https://ru.wikipedia.org/wiki/"+encodeURIComponent(main.t.replace(/ /g,"_"))});
+            hits.forEach(function(h){if(h.title!==main.t)srcs.push({n:"Википедия — "+h.title,u:"https://ru.wikipedia.org/wiki/"+encodeURIComponent(h.title.replace(/ /g,"_"))})});
+          }else{
+            parts.push("В Википедии нашёл статьи по теме, но вступительного текста не оказалось. Вот что нашлось:");
+            hits.forEach(function(h){srcs.push({n:"Википедия — "+h.title,u:"https://ru.wikipedia.org/wiki/"+encodeURIComponent(h.title.replace(/ /g,"_"))})});
+          }
+          finishAI(q,parts,srcs);
+        });
+      }else if(parts.length){finishAI(q,parts,srcs)}
+      else finishAI(q,[],[]);
+    });
+  },60);
+};
+function finishAI(q,parts,srcs){
+  var e=eng(),links=[{n:"Яндекс",u:"https://yandex.by/search/?text="+encodeURIComponent(q)},{n:"Google",u:"https://www.google.com/search?q="+encodeURIComponent(q)},{n:"Bing",u:"https://www.bing.com/search?q="+encodeURIComponent(q)}];
+  var h='<h4>Денис — ответ по запросу «'+esc(q)+'»</h4>';
+  h+=parts.length?parts.join("<br>"):'Короткого готового ответа у меня не нашлось. Попробуйте открыть полный поиск или переформулировать запрос.';
+  h+='<div class="src"><span class="srcline">Источники:</span>';
+  srcs.concat(links).forEach(function(s){h+='<a href="'+esc(s.u)+'" target="_blank" rel="noopener">'+esc(s.n)+"</a>"});
+  h+='</div><div class="srcline">Ответ собран из открытых энциклопедий и поисковых подсказок — для важных решений сверяйтесь с источниками.</div>';
+  showAI(h);
+  var tt=document.createElement("div");tt.innerHTML=parts.join("<br>");
+  var spoken=(tt.textContent||"").trim();
+  dSpeak(spoken||"Короткого готового ответа у меня не нашлось. Попробуйте переформулировать запрос или откройте полный поиск ниже.");
+}
+/* ---------- Денис: голос ---------- */
+var DS=null;try{DS=JSON.parse(localStorage.getItem(LS+"state")||"null")||{}}catch(e){DS={}}
+if(DS.dn===undefined)DS.dn=true;DS.dv=DS.dv||"";
+function dSaveSt(){try{var st=null;try{st=JSON.parse(localStorage.getItem(LS+"state")||"null")}catch(e){st=null}st=st||{};st.dn=DS.dn;st.dv=DS.dv;localStorage.setItem(LS+"state",JSON.stringify(st))}catch(e){}}
+function dVoices(){try{return window.speechSynthesis?speechSynthesis.getVoices().filter(function(v){return /^ru/i.test(v.lang)||/[-_ ]ru/i.test(v.name)}):[]}catch(e){return[]}}
+function dPickVoice(){var vs=dVoices(),sel=null;if(DS.dv)vs.forEach(function(v){if(v.voiceURI===DS.dv)sel=v});if(!sel&&vs.length)sel=vs[0];return sel}
+function dSpeak(text){
+  if(!DS.dn||!window.speechSynthesis||!text)return;
+  try{
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang="ru-RU";u.rate=1.02;
+    var v=dPickVoice();if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function renderDVoice(){var b=Q("aiVoiceBtn");b.classList.toggle("off",!DS.dn);b.title=DS.dn?"Голос включён — Денис читает ответы вслух":"Голос выключен — нажмите, чтобы включить"}
+Q("aiVoiceBtn").onclick=function(){DS.dn=!DS.dn;dSaveSt();renderDVoice();if(DS.dn)dSpeak("Голос включён. Я Денис, ваш помощник.");else if(window.speechSynthesis)speechSynthesis.cancel()};
+Q("aiMicBtn").onclick=function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("Голосовой ввод не поддерживается этим браузером — попробуйте Chrome");return}
+  var r=new SR();r.lang="ru-RU";r.interimResults=false;
+  this.classList.add("listening");
+  var b=this;
+  r.onresult=function(e){var t=e.results[0][0].transcript;Q("aiInput").value=t;Q("aiForm").dispatchEvent(new Event("submit"))};
+  r.onend=function(){b.classList.remove("listening")};
+  r.onerror=function(ev){b.classList.remove("listening");toast(ev.error==="not-allowed"?"Дайте доступ к микрофону":"Не расслышал — попробуйте ещё раз")};
+  r.start();
+};
+/* выбор голоса в настройках */
+(function(){
+  var sel=Q("denVoice");if(!sel)return;
+  function fill(){
+    var vs=dVoices();sel.innerHTML="";
+    if(!vs.length){var o=document.createElement("option");o.value="";o.textContent="Голос по умолчанию системы";sel.appendChild(o);return}
+    vs.forEach(function(v){
+      var o=document.createElement("option");o.value=v.voiceURI;
+      o.textContent=v.name+(v.lang?" ("+v.lang+")":"");
+      if(v.voiceURI===DS.dv)o.selected=true;
+      sel.appendChild(o);
+    });
+  }
+  fill();
+  if(window.speechSynthesis)speechSynthesis.onvoiceschanged=fill;
+  sel.onchange=function(){DS.dv=this.value;dSaveSt();if(DS.dn)dSpeak("Привет! Это Денис, ваш помощник.")};
+  Q("denTest").onclick=function(){dSpeak("Привет! Меня зовут Денис, я ваш ИИ-помощник.")};
+})();
+renderDVoice();
+})();
+
 </script>
 </body>
 </html>
