@@ -115,6 +115,58 @@ body.dark .refr{background:rgba(40,40,55,.85);color:#fff}
 .n-city{flex:1;max-width:320px;min-width:170px}
 .n-city input{font-size:12.5px;padding:6px 9px}
 @media (max-width:600px){.n-city{order:9;flex-basis:100%;max-width:none}}
+
+/* --- соцсети и системные кнопки --- */
+.tools-row{display:flex;gap:12px;margin-top:34px;flex-wrap:wrap}
+.tool-btn{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.9);color:#1b1b1f;border:none;border-radius:24px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .15s}
+.tool-btn:hover{transform:translateY(-2px)}
+body.dark .tool-btn{background:rgba(40,40,55,.9);color:#fff}
+@media (max-width:640px){
+  body{padding:8px 10px 14px;background-attachment:scroll;-webkit-tap-highlight-color:transparent}
+  main{padding:0 10px 30px}
+  .topbar{padding:8px 2px;gap:8px}
+  .wx-box{order:1;flex:1 1 auto;max-width:none;min-width:0}
+  .gear{order:2;width:42px;height:42px;font-size:21px;line-height:42px}
+  .engines{order:3;flex-basis:100%;gap:6px;justify-content:center}
+  .engine{padding:5px 10px}
+  .engine svg{height:22px}
+  .engine img{max-width:96px}
+  .engine[data-k="yandex"] img{height:17px}
+  .engine[data-k="google"] img{height:19px}
+  .engine[data-k="bing"] img{height:24px}
+  .searchbox{margin:16px auto 8px;border-radius:22px}
+  .searchbox input{padding:13px 14px;font-size:16px}
+  .searchbox button{padding:0 14px;font-size:14px}
+  .searchbox #bmBtn{font-size:13px;padding:0 11px}
+  #cityInput,#newsCityInput{font-size:16px;padding:8px 10px}
+  .modal input[type=text],.modal input[type=url]{font-size:16px}
+  .city-list{max-height:42vh}
+  .weather{font-size:13px;padding:7px 10px;gap:7px}
+  .geo-row{gap:7px}
+  .geo-btn{padding:9px 13px;font-size:13px}
+  .geo-info{font-size:12px;text-align:center;width:100%}
+  h2.sect{font-size:17px;margin:20px 0 10px}
+  .bm-grid{gap:12px}
+  .bm-tile{width:76px}
+  .bm-circle{width:54px;height:54px}
+  .bm-circle img{width:34px;height:34px}
+  .bm-circle.snake img{width:44px;height:44px}
+  .bm-acts{display:flex;top:-8px;right:4px}
+  .bm-acts button{width:26px;height:26px;font-size:13px}
+  .bm-name{font-size:11.5px}
+  .tools-row{gap:9px;margin-top:22px}
+  .tool-btn{padding:9px 16px;font-size:14px}
+  .news-grid{grid-template-columns:1fr;gap:11px}
+  .n-thumb{height:150px}
+  .n-title{font-size:15px}
+  .n-open{padding:11px 0;font-size:14px}
+  .refr{width:38px;height:38px;font-size:19px;line-height:36px}
+  .status{font-size:12.5px;padding:8px 0}
+  .overlay{padding:14px 8px}
+  .modal{padding:16px 14px;border-radius:14px;max-height:86vh;overflow:auto}
+  .swatches{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+  .mbtn{padding:10px 14px;font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -137,6 +189,9 @@ body.dark .refr{background:rgba(40,40,55,.85);color:#fff}
     <h2 class="sect">Закладки</h2>
     <div class="bm-grid" id="bmGrid"></div>
   </section>
+  <div class="tools-row">
+    <a class="tool-btn" href="https://sites.google.com/view/krestukaibrowser-osi" target="_blank" rel="noopener">&#128273; OSI</a>
+  </div>
   <section>
     <div class="sect-row"><h2 class="sect">Новости</h2><div class="city-search n-city"><input type="text" id="newsCityInput" placeholder="Регион: город или страна&#8230;" autocomplete="off"><div class="city-list" id="newsCityList"></div></div><button class="refr" id="newsRefr" title="Обновить новости">&#8635;</button></div>
     <div class="status" id="newsStatus">Загрузка новостей…</div>
@@ -741,7 +796,7 @@ $("newsCityInput").addEventListener("keydown",function(e){
   if(e.key==="Enter"){var l=$("newsCityList"),f=l&&l.querySelector(".city-item");if(f){e.preventDefault();f.click()}}
 });
 $("newsRefr").onclick=function(){this.classList.add("spin");loadNews()};
-document.addEventListener("click",function(e){if(!e.target.closest(".city-search")){closeCity();closeNewsCity()}})();
+document.addEventListener("click",function(e){if(!e.target.closest(".city-search")){closeCity();closeNewsCity()}});})();
 </script>
 </body>
 </html>
